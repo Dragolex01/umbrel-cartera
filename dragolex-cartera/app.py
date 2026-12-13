@@ -285,6 +285,8 @@ def build_payload():
                  "zones": zones,
                  "pending": round(sum(z["amount"] for z in zones if z["state"] == "pendiente"), 2)},
         "movs": movs,
+        "accounts_list": sorted({r["account"] for r in rows} | {c["account"] for c in cash}),
+        "symbols_list": sorted({r["symbol"] for r in rows} | {z["symbol"] for z in plan["zones"]}),
         "dividends": {"rows": div_rows, "annual_eur": round(div_total, 2)},
         "history": save_snapshot(net, total, cash_eur, total_cost),
         "fiscal": {"year": year, "realized": round(realized.get(year, 0), 2),
@@ -349,6 +351,56 @@ async def api_plan(req: dict):
         json.dump(req, f, ensure_ascii=False, indent=1)
     _cache.update(ts=0, payload=None)
     return {"ok": True, "zones": len(req["zones"])}
+
+
+TIPOS_OK = {"BUY", "SELL", "DIVIDEND", "DEPOSIT", "WITHDRAWAL", "FEE", "INTEREST", "CREDIT"}
+
+
+@app.post("/api/activity")
+async def api_activity(req: dict):
+    t = (req.get("type") or "").upper()
+    if t not in TIPOS_OK:
+        return JSONResponse({"ok": False, "error": "tipo no válido"}, status_code=400)
+    try:
+        fecha = (req.get("date") or "").strip()
+        time.strptime(fecha, "%Y-%m-%d")
+    except Exception:
+        return JSONResponse({"ok": False, "error": "fecha no válida (YYYY-MM-DD)"}, status_code=400)
+    cuenta = (req.get("account") or "").strip()
+    if not cuenta:
+        return JSONResponse({"ok": False, "error": "falta la cuenta"}, status_code=400)
+    ccy = (req.get("currency") or "EUR").upper()
+    q = req.get("qty")
+    px = req.get("price")
+    amount = req.get("amount")
+    fee = float(req.get("fee") or 0)
+    if t in ("BUY", "SELL"):
+        try:
+            q = float(q); px = float(px)
+        except Exception:
+            return JSONResponse({"ok": False, "error": "cantidad y precio son obligatorios"}, status_code=400)
+        if q <= 0 or px < 0:
+            return JSONResponse({"ok": False, "error": "cantidad o precio fuera de rango"}, status_code=400)
+        amount = round(q * px, 6)
+    else:
+        try:
+            amount = float(amount)
+        except Exception:
+            return JSONResponse({"ok": False, "error": "importe obligatorio"}, status_code=400)
+        q = px = None
+    act = {"date": fecha, "type": t, "symbol": (req.get("symbol") or "").upper().strip() or None,
+           "qty": q, "unitPrice": px, "amount": amount, "fee": fee or None,
+           "currency": ccy, "account": cuenta, "notes": (req.get("notes") or "").strip() or None}
+    saved = PF.add_manual(act)
+    _cache.update(ts=0, payload=None)
+    return {"ok": True, "activity": saved}
+
+
+@app.delete("/api/activity/{act_id}")
+def api_activity_del(act_id: str):
+    ok = PF.del_manual(act_id)
+    _cache.update(ts=0, payload=None)
+    return {"ok": ok}
 
 
 @app.post("/api/config")

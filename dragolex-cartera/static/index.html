@@ -61,6 +61,10 @@ h2.t{font-size:9.5px;color:#5d6f8c;letter-spacing:1.1px;margin:16px 0 8px;text-t
 .li b{margin-left:auto;font-variant-numeric:tabular-nums;color:#e6edf7}
 .li i{font-style:normal;color:#7f8ea8;margin-left:7px;font-size:9.5px;width:64px;text-align:right;
  font-variant-numeric:tabular-nums}
+.hitos{display:flex;gap:5px;overflow-x:auto;padding-bottom:3px;margin-top:8px}
+.hito{font-size:9px;padding:4px 7px;border-radius:99px;border:1px solid #22304a;color:#5d6f8c;white-space:nowrap}
+.hito.hecho{background:#0f2016;border-color:#1c5233;color:#22c55e}
+.hito.act{background:#12253f;border-color:#2b5b94;color:#7cb8ff}
 .chips{display:flex;gap:6px;margin-bottom:9px;overflow-x:auto;padding-bottom:2px}
 .chipf{font-size:10.5px;padding:6px 10px;border-radius:99px;background:#131c2e;border:1px solid #22304a;
  color:#7f8ea8;white-space:nowrap;cursor:pointer}
@@ -83,6 +87,23 @@ nav a.on{color:#4a9eff}
 body.privacy .big,body.privacy .dos b,body.privacy .li b,body.privacy .li i,body.privacy .mv3,
 body.privacy .zpx,body.privacy .zamt,body.privacy .sec2,body.privacy .chip,body.privacy .zband,
 body.privacy .filtrotot,body.privacy .dist{filter:blur(5px)}
+.sheet{position:fixed;inset:0;background:#05080fdd;z-index:60;display:none;padding:14px;overflow:auto}
+.sheet.on{display:block}
+.sheetbox{background:#0e1626;border:1px solid #22304a;border-radius:14px;padding:14px;max-width:520px;margin:0 auto}
+.sheetbox h3{font-size:15px;margin-bottom:10px}
+.fld{margin-bottom:9px}
+.fld label{display:block;font-size:9.5px;color:#7f8ea8;letter-spacing:.6px;margin-bottom:4px;text-transform:uppercase}
+.fld input,.fld select{width:100%;background:#131c2e;border:1px solid #22304a;color:#e6edf7;
+ border-radius:9px;padding:9px 10px;font-size:13px;font-family:inherit}
+.two{display:flex;gap:8px}.two>*{flex:1}
+.sheetbtns{display:flex;gap:8px;margin-top:12px}
+.sheetbtns button{flex:1;padding:11px;border-radius:10px;font-size:13px;font-weight:600;border:1px solid #2b5b94;
+ background:#12253f;color:#7cb8ff;font-family:inherit}
+.sheetbtns .ghost{background:#131c2e;border-color:#22304a;color:#b9c6da}
+.tipos{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tipo{font-size:11px;padding:7px 10px;border-radius:99px;background:#131c2e;border:1px solid #22304a;color:#7f8ea8}
+.tipo.on{background:#12253f;border-color:#2b5b94;color:#7cb8ff}
+.err{color:#ef4444;font-size:11px;margin-top:8px;min-height:14px}
 .btn{display:block;width:100%;margin-top:10px;text-align:center;font-size:11.5px;color:#7cb8ff;
  background:#12253f;border:1px solid #2b5b94;border-radius:10px;padding:10px;cursor:pointer}
 </style>
@@ -94,6 +115,7 @@ body.privacy .filtrotot,body.privacy .dist{filter:blur(5px)}
     <div class="stamp" id="stamp">cargando…</div>
   </div>
   <div class="spacer"></div>
+  <button class="iconbtn" onclick="showSheet()" title="Nuevo apunte">＋</button>
   <div class="chip" id="fiscal" onclick="toggleFiscal()">fiscal</div>
   <button class="iconbtn" id="eye" onclick="document.body.classList.toggle('privacy')">◉</button>
   <button class="iconbtn" id="ref" onclick="load(1)">↻</button>
@@ -112,6 +134,31 @@ body.privacy .filtrotot,body.privacy .dist{filter:blur(5px)}
   <a href="#" data-v="patrimonio" onclick="go('patrimonio');return false"><span class="ic">◕</span>Patrimonio</a>
   <a href="#" data-v="movs" onclick="go('movs');return false"><span class="ic">≡</span>Movimientos</a>
 </nav>
+
+<div class="sheet" id="sheet">
+  <div class="sheetbox">
+    <h3>Nuevo apunte</h3>
+    <div class="tipos" id="tipos"></div>
+    <div class="fld"><label>Fecha</label><input type="date" id="f_date"></div>
+    <div class="fld"><label>Cuenta</label><input id="f_acc" list="acc_list" placeholder="Trade Republic">
+      <datalist id="acc_list"></datalist></div>
+    <div class="fld" id="f_sym_wrap"><label>Activo</label><input id="f_sym" list="sym_list" placeholder="NVDA">
+      <datalist id="sym_list"></datalist></div>
+    <div class="two" id="f_qty_wrap">
+      <div class="fld"><label>Cantidad</label><input id="f_qty" inputmode="decimal"></div>
+      <div class="fld"><label>Precio</label><input id="f_px" inputmode="decimal"></div>
+    </div>
+    <div class="fld" id="f_amt_wrap"><label>Importe</label><input id="f_amt" inputmode="decimal"></div>
+    <div class="two">
+      <div class="fld"><label>Comisión</label><input id="f_fee" inputmode="decimal" placeholder="0"></div>
+      <div class="fld"><label>Divisa</label><input id="f_ccy" value="EUR"></div>
+    </div>
+    <div class="fld"><label>Notas</label><input id="f_notes" placeholder="opcional"></div>
+    <div class="err" id="f_err"></div>
+    <div class="sheetbtns"><button class="ghost" onclick="hideSheet()">Cancelar</button>
+      <button onclick="saveActivity()">Guardar</button></div>
+  </div>
+</div>
 
 <script>
 let D = null, filtro = {acc: 'todas', tipo: 'todos', q: ''};
@@ -144,6 +191,26 @@ function donut(items, size = 120) {
   });
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${paths}
     <circle cx="${cx}" cy="${cy}" r="${r * 0.62}" fill="#0f1729"/></svg>`;
+}
+
+function hitos(net) {
+  const H = [];
+  for (let v = 50000; v <= 1000000; v += 50000) H.push(v);
+  let i = H.findIndex(v => net < v);
+  const alcanzado = i === -1;
+  if (alcanzado) i = H.length - 1;
+  const next = H[i], prev = i > 0 ? H[i - 1] : 0;
+  const pct = alcanzado ? 100 : Math.max(0, Math.min(100, (net - prev) / (next - prev) * 100));
+  const falta = Math.max(0, next - net);
+  return `<div class="card">
+    <div class="row"><b style="font-size:12px">Hacia ${eu(next)}</b>
+      <span style="margin-left:auto;font-size:11px" class="muted">nivel ${i + 1} de ${H.length}</span></div>
+    <div class="bar" style="margin-top:7px;height:9px"><div class="barf" style="width:${pct}%;background:#4a9eff"></div></div>
+    <div class="row" style="margin-top:5px;font-size:10px"><span class="muted">${e(pct, 1)}%</span>
+      <span style="margin-left:auto" class="muted">${falta > 0 ? 'faltan ' + eu(falta) : 'conseguido'}</span></div>
+    <div class="hitos">${H.map((v, k) => `<span class="hito ${net >= v ? 'hecho' : k === i ? 'act' : ''}">
+      ${v >= 1000000 ? '1M' : (v / 1000) + 'k'}</span>`).join('')}</div>
+  </div>`;
 }
 
 function spark(hist) {
@@ -191,6 +258,7 @@ function renderHoy() {
       <div><span class="dot" style="background:#22c55e"></span>Invertido<b>${eu(t.value_eur)}</b><i>${e(inv, 1)}%</i></div>
       <div><span class="dot" style="background:#4a9eff"></span>Liquidez<b>${eu(t.cash_eur)}</b><i>${e(liq, 1)}%</i></div>
     </div>
+    ${hitos(t.net_eur)}
     <h2 class="t">Qué toca comprar</h2>
     ${zonas.map(z => `<div class="card row">
       <div class="zsym">${z.symbol}<span class="zz">${z.zone === 'unica' ? 'única' : (z.zone || '')}</span></div>
@@ -373,6 +441,61 @@ function render() {
     px = (mismoDia ? 'precios hoy ' : 'precios ' + d.toLocaleDateString('es-ES', {day: '2-digit', month: '2-digit'}) + ' ') + hm;
   }
   document.getElementById('stamp').textContent = `actualizado ${when} · ${px}`;
+}
+
+const TIPO_UI = [["BUY", "Compra"], ["SELL", "Venta"], ["DIVIDEND", "Dividendo"],
+                 ["DEPOSIT", "Aportación"], ["WITHDRAWAL", "Retirada"], ["FEE", "Comisión"]];
+let tipoSel = "BUY";
+
+function showSheet() {
+  document.getElementById('sheet').classList.add('on');
+  document.getElementById('f_date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('f_err').textContent = '';
+  document.getElementById('tipos').innerHTML = TIPO_UI.map(([v, n]) =>
+    `<span class="tipo ${v === tipoSel ? 'on' : ''}" onclick="setTipo('${v}')">${n}</span>`).join('');
+  const accs = (D && D.accounts_list) || [], syms = (D && D.symbols_list) || [];
+  document.getElementById('acc_list').innerHTML = accs.map(a => `<option value="${a}">`).join('');
+  document.getElementById('sym_list').innerHTML = syms.map(a => `<option value="${a}">`).join('');
+  paintTipo();
+}
+
+function hideSheet() { document.getElementById('sheet').classList.remove('on'); }
+
+function setTipo(t) {
+  tipoSel = t;
+  document.querySelectorAll('#tipos .tipo').forEach((e, i) => e.classList.toggle('on', TIPO_UI[i][0] === t));
+  paintTipo();
+}
+
+function paintTipo() {
+  const conActivo = tipoSel === 'BUY' || tipoSel === 'SELL' || tipoSel === 'DIVIDEND';
+  document.getElementById('f_sym_wrap').style.display = conActivo ? '' : 'none';
+  document.getElementById('f_qty_wrap').style.display = (tipoSel === 'BUY' || tipoSel === 'SELL') ? '' : 'none';
+  document.getElementById('f_amt_wrap').style.display = conActivo ? 'none' : '';
+}
+
+async function saveActivity() {
+  const err = document.getElementById('f_err');
+  err.textContent = '';
+  const body = {
+    type: tipoSel,
+    date: document.getElementById('f_date').value,
+    account: document.getElementById('f_acc').value,
+    symbol: document.getElementById('f_sym').value,
+    qty: document.getElementById('f_qty').value || null,
+    price: document.getElementById('f_px').value || null,
+    amount: document.getElementById('f_amt').value || null,
+    fee: document.getElementById('f_fee').value || null,
+    currency: document.getElementById('f_ccy').value || 'EUR',
+    notes: document.getElementById('f_notes').value
+  };
+  try {
+    const r = await fetch('/api/activity', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'no se pudo guardar');
+    hideSheet();
+    await load(1);
+  } catch (e) { err.textContent = e.message; }
 }
 
 async function load(force) {

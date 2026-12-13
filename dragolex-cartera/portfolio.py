@@ -56,7 +56,45 @@ def fx_map(target_days=2000):
 
 
 def load_ledger():
-    return json.load(open(os.path.join(DATA, "ledger.json"), encoding="utf-8"))
+    L = json.load(open(os.path.join(DATA, "ledger.json"), encoding="utf-8"))
+    # apuntes metidos a mano: viven aparte para que reimportar no los borre
+    p = os.path.join(DATA, "manual.json")
+    if os.path.exists(p):
+        try:
+            extra = json.load(open(p, encoding="utf-8")).get("activities", [])
+            L = {**L, "activities": list(L.get("activities", [])) + extra}
+        except Exception:
+            pass
+    return L
+
+
+def add_manual(act):
+    """Añade (o sustituye por id) un apunte manual y devuelve la lista."""
+    import uuid
+    p = os.path.join(DATA, "manual.json")
+    data = {"activities": []}
+    if os.path.exists(p):
+        try:
+            data = json.load(open(p, encoding="utf-8"))
+        except Exception:
+            pass
+    acts = [a for a in data.get("activities", []) if a.get("id") != act.get("id")]
+    act = {**act, "id": act.get("id") or "m-" + uuid.uuid4().hex[:12], "manual": True}
+    acts.append(act)
+    acts.sort(key=lambda x: x.get("date") or "")
+    json.dump({"activities": acts}, open(p, "w"), ensure_ascii=False, indent=1)
+    return act
+
+
+def del_manual(act_id):
+    p = os.path.join(DATA, "manual.json")
+    if not os.path.exists(p):
+        return False
+    data = json.load(open(p, encoding="utf-8"))
+    antes = len(data.get("activities", []))
+    data["activities"] = [a for a in data["activities"] if a.get("id") != act_id]
+    json.dump(data, open(p, "w"), ensure_ascii=False, indent=1)
+    return len(data["activities"]) < antes
 
 
 def load_json(name, default=None):
