@@ -2,7 +2,7 @@ manifestVersion: 1
 id: dragolex-cartera
 category: Finance
 name: Cartera
-version: "1.2.0"
+version: "1.3.0"
 tagline: Tu cartera y tu plan de compras, sin depender de nadie
 icon: https://raw.githubusercontent.com/Dragolex01/umbrel-cartera/main/dragolex-cartera/icon.svg
 description: >-
@@ -18,6 +18,8 @@ submitter: Alex
 submission: https://github.com/Dragolex01/umbrel-cartera
 gallery: []
 releaseNotes: >-
+  1.3.0: interfaz adaptada a escritorio (menú superior y hasta tres columnas); en el
+  móvil se mantiene la vista de una columna con barra inferior.
   1.2.0: alta manual de operaciones (compra, venta, dividendo, aportación, retirada,
   comisión) desde la propia app, barra de progreso hacia el millón con hitos de
   50.000 € y los apuntes manuales se guardan aparte para que reimportar no los borre.
