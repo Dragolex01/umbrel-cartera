@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""
+Cartera — app personal de inversión.
+
+El cálculo sale del ledger de operaciones (FIFO con FX histórico). Los precios
+vienen de Yahoo y CoinGecko. Sin base de datos, sin nube.
+"""
+import json
+import os
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+import portfolio as PF
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(BASE, "data")
+STATIC = os.path.join(BASE, "static")
+CACHE_TTL = int(os.environ.get("PRICE_TTL", "300"))
+
+app = FastAPI(title="Cartera")
+_cache = {"ts": 0, "payload": None, "price_ts": None}
+
+COINGECKO = {"BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana",
+             "AVAX": "avalanche-2", "TAO": "bittensor", "ONDO": "ondo-finance",
+             "BP": "backpack"}
+CRYPTO = set(COINGECKO)
+
+
+def _get(url, timeout=12):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 cartera/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def yahoo_quote(symbol):
+    try:
+        d = _get(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5d&interval=1d")
+        meta = d["chart"]["result"][0]["meta"]
+        return meta.get("regularMarketPrice"), meta.get("currency"), meta.get("regularMarketTime")
+    except Exception:
+        return None, None, None
+
+
+def crypto_quotes(symbols):
+    ids = [COINGECKO[s] for s in symbols if s in COINGECKO]
+    if not ids:
+        return {}
+    try:
+        d = _get("https://api.coingecko.com/api/v3/simple/price?ids=" + ",".join(ids) + "&vs_currencies=eur,usd")
+    except Exception:
+        return {}
+    return {s: {"eur": d[COINGECKO[s]]["eur"], "usd": d[COINGECKO[s]]["usd"]}
+            for s in symbols if s in COINGECKO and COINGECKO[s] in d}
+
+
+def dividends(symbols):
+    """Dividendos por símbolo desde Yahoo: último pago y renta de los últimos 12 meses."""
+    cache_path = os.path.join(DATA, "divs.json")
+    cache = load_json("divs.json", {}) or {}
+    if time.time() - cache.get("_ts", 0) > 86400:
+        cache = {"_ts": time.time(), "data": {}}
+    data = cache.get("data", {})
+    faltan = [x for x in symbols if x not in data]
+    for sym in faltan:
+        try:
+            d = _get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=2y&interval=1d&events=div")
+            res = d["chart"]["result"][0]
+            ev = res.get("events", {}).get("dividends", {})
+            items = sorted(ev.values(), key=lambda x: x["date"])
+            if not items:
+                data[sym] = None
+                continue
+            hoy = time.time()
+            ult12 = [x for x in items if hoy - x["date"] <= 366 * 86400]
+            data[sym] = {
+                "last_amount": items[-1]["amount"],
+                "last_date": time.strftime("%Y-%m-%d", time.gmtime(items[-1]["date"])),
+                "per_year": len(ult12) or len(items[-4:]),
+                "ttm": round(sum(x["amount"] for x in ult12), 4) if ult12 else round(items[-1]["amount"] * 4, 4),
+                "ccy": res["meta"].get("currency"),
+            }
+        except Exception:
+            data[sym] = None
+    cache["data"] = data
+    try:
+        with open(cache_path, "w") as f:
+            json.dump(cache, f)
+    except Exception:
+        pass
+    return data
+
+
+def load_json(name, default=None):
+    p = os.path.join(DATA, name)
+    if not os.path.exists(p):
+        return default
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def has_ledger():
+    return os.path.exists(os.path.join(DATA, "ledger.json"))
+
+
+def refresh_cash_if_stale():
+    """Si hay credenciales guardadas y la caja tiene más de 6 h, la refresca."""
+    src = load_json("source.json")
+    if not src or not src.get("url"):
+        return
+    p = os.path.join(DATA, "cash.json")
+    if os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 3600:
+        return
+    try:
+        PF.refresh_cash(src["url"], src.get("token", ""))
+    except Exception:
+        pass
+
+
+def build_payload():
+    if not has_ledger():
+        return {"ts": int(time.time()), "empty": True}
+    port = PF.build()
+    refresh_cash_if_stale()
+    plan = load_json("plan.json") or {"total_goal": 0, "zones": []}
+    meta = {(m["symbol"]): m for m in (load_json("positions.json", {}) or {}).get("positions", [])}
+    manual = load_json("manual_prices.json", {}) or {}
+
+    syms = set(port["positions"]) | {z["symbol"] for z in plan["zones"]}
+    fx, _, _ = yahoo_quote("EURUSD=X")
+    fx = fx or 1.08
+
+    crypto = crypto_quotes({s for s in syms if s in COINGECKO})
+    stocks = [s for s in syms if s not in CRYPTO]
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        q = dict(zip(stocks, ex.map(yahoo_quote, stocks)))
+
+    prices, price_ts = {}, None
+    for s in syms:
+        if s in crypto:
+            prices[s] = (crypto[s]["eur"], "EUR", None)
+        elif s in manual:
+            prices[s] = (manual[s], "EUR", None)
+        elif s in q and q[s][0]:
+            prices[s] = q[s]
+            price_ts = max(price_ts or 0, q[s][2] or 0)
+
+    rows = []
+    for sym, p in port["positions"].items():
+        m = meta.get(sym, {})
+        px, ccy, _ = prices.get(sym, (None, m.get("quote_ccy", "EUR"), None))
+        value = px * p["qty"] / (fx if ccy == "USD" else 1) if px else None
+        cost = p["cost_eur"]
+        pnl = value - cost if value is not None else None
+        rows.append({
+            "symbol": sym, "name": m.get("name", sym),
+            "type": "crypto" if sym in CRYPTO else m.get("type", "stock"),
+            "qty": p["qty"], "price": px, "ccy": ccy,
+            "value_eur": round(value, 2) if value is not None else None,
+            "cost_eur": round(cost, 2),
+            "pnl_eur": round(pnl, 2) if pnl is not None else None,
+            "pnl_pct": round(pnl / cost * 100, 2) if pnl else None,
+            "accounts": p["accounts"],
+            "account": max(p["accounts"], key=p["accounts"].get) if p["accounts"] else "",
+        })
+    total = sum(r["value_eur"] or 0 for r in rows)
+    total_cost = sum(r["cost_eur"] or 0 for r in rows)
+    for r in rows:
+        r["weight"] = round((r["value_eur"] or 0) / total * 100, 1) if total else 0
+    rows.sort(key=lambda r: -(r["value_eur"] or 0))
+
+    cash = (load_json("cash.json", {}) or {}).get("accounts", [])
+    for c in cash:
+        c["account"] = PF.ALIAS_CUENTA.get(c["account"], c["account"])
+    if not cash:
+        # sin cash.json: la liquidez sale del propio ledger (todo se guarda en EUR)
+        cash = [{"account": k, "ccy": "EUR", "amount": round(v, 2), "eur": round(v, 2)}
+                for k, v in port.get("cash_derived", {}).items() if abs(v) > 0.01]
+        cash.sort(key=lambda c: -c["eur"])
+    cash_eur = sum(c["eur"] for c in cash)
+
+    # patrimonio por cuenta
+    by_acc = {}
+    for c in cash:
+        by_acc[c["account"]] = by_acc.get(c["account"], 0) + c["eur"]
+    for r in rows:
+        for acc, qy in r["accounts"].items():
+            share = qy / r["qty"] if r["qty"] else 0
+            by_acc[acc] = by_acc.get(acc, 0) + (r["value_eur"] or 0) * share
+    by_account = sorted(({"name": k, "value_eur": round(v, 2)} for k, v in by_acc.items()),
+                        key=lambda x: -x["value_eur"])
+
+    # por clase
+    cls = {}
+    for r in rows:
+        k = {"crypto": "Cripto", "etf": "ETF", "fund": "Fondos"}.get(r["type"], "Acciones")
+        cls[k] = cls.get(k, 0) + (r["value_eur"] or 0)
+    cls["Liquidez"] = cash_eur
+    by_class = [{"name": k, "value_eur": round(v, 2)} for k, v in
+                sorted(cls.items(), key=lambda x: -x[1])]
+
+    # por divisa
+    usd = sum(r["value_eur"] for r in rows if r["ccy"] == "USD" and r["value_eur"])
+    usd += sum(c["eur"] for c in cash if c["ccy"] == "USD")
+    net = total + cash_eur
+    by_ccy = [{"name": "EUR", "value_eur": round(net - usd, 2)},
+              {"name": "USD", "value_eur": round(usd, 2)}]
+
+    # plan
+    sym_sector = {}
+    for z in plan["zones"]:
+        sym_sector[z["symbol"]] = z["sector"]
+    sec = {}
+    for z in plan["zones"]:
+        s = sec.setdefault(z["sector"], {"sector": z["sector"], "goal": 0, "real": 0, "zones": []})
+        s["goal"] += z["amount"]
+    for r in rows:
+        sname = sym_sector.get(r["symbol"])
+        if sname and sname in sec:
+            sec[sname]["real"] += r["value_eur"] or 0
+    zones = []
+    for z in plan["zones"]:
+        px = prices.get(z["symbol"], (None,))[0]
+        band, dist, inside = z.get("band"), None, False
+        if band and px:
+            lo, hi = band
+            if px <= hi:
+                inside, dist = True, 0.0
+            else:
+                dist = round((px / hi - 1) * 100, 1)
+        zz = {**z, "price": px, "dist_pct": dist, "inside": inside}
+        zones.append(zz)
+        if z["sector"] in sec:
+            sec[z["sector"]]["zones"].append(zz)
+    sectors = []
+    for s in sec.values():
+        s["real"] = round(s["real"], 2)
+        s["dev_pct"] = round((s["real"] - s["goal"]) / s["goal"] * 100, 1) if s["goal"] else None
+        sectors.append(s)
+    sectors.sort(key=lambda s: -s["goal"])
+
+    # fiscal
+    year = time.strftime("%Y")
+    realized = port["realized_year"]
+    rents = port["rentas_year"]
+
+    # dividendos de las posiciones de acciones
+    divs = dividends([r["symbol"] for r in rows if r["type"] != "crypto"])
+    div_rows, div_total = [], 0.0
+    for r in rows:
+        d = divs.get(r["symbol"])
+        if not d:
+            continue
+        anual = d["ttm"] * r["qty"]
+        if d["ccy"] == "USD":
+            anual /= fx
+        div_total += anual
+        div_rows.append({"symbol": r["symbol"], "per_share": d["last_amount"],
+                         "last_date": d["last_date"], "per_year": d["per_year"],
+                         "annual_eur": round(anual, 2), "ccy": d["ccy"]})
+    div_rows.sort(key=lambda x: -x["annual_eur"])
+
+    movs = port["movs"]
+    for m in movs:
+        m["value_eur"] = m["amount_eur"]
+
+    return {
+        "ts": int(time.time()),
+        "price_ts": price_ts,
+        "fx_eur_usd": round(fx, 4),
+        "totals": {
+            "value_eur": round(total, 2), "cost_eur": round(total_cost, 2),
+            "pnl_eur": round(total - total_cost, 2),
+            "pnl_pct": round((total - total_cost) / total_cost * 100, 2) if total_cost else 0,
+            "cash_eur": round(cash_eur, 2), "net_eur": round(net, 2),
+            "invested_pct": round(total / net * 100, 1) if net else 0,
+        },
+        "positions": rows, "cash": cash,
+        "by_account": by_account, "by_class": by_class, "by_ccy": by_ccy,
+        "plan": {"goal": plan["total_goal"], "sectors": sectors,
+                 "zones": zones,
+                 "pending": round(sum(z["amount"] for z in zones if z["state"] == "pendiente"), 2)},
+        "movs": movs,
+        "dividends": {"rows": div_rows, "annual_eur": round(div_total, 2)},
+        "history": save_snapshot(net, total, cash_eur, total_cost),
+        "fiscal": {"year": year, "realized": round(realized.get(year, 0), 2),
+                   "rents": round(rents.get(year, 0), 2),
+                   "prev": {k: round(v, 2) for k, v in realized.items() if k != year},
+                   "sin_coste": port["sin_coste"]},
+    }
+
+
+HIST = os.path.join(DATA, "history.json")
+
+
+def save_snapshot(net, value, cash, cost):
+    hoy = time.strftime("%Y-%m-%d")
+    try:
+        hist = json.load(open(HIST)) if os.path.exists(HIST) else []
+    except Exception:
+        hist = []
+    fila = {"date": hoy, "net": round(net, 2), "value": round(value, 2),
+            "cash": round(cash, 2), "cost": round(cost, 2)}
+    if hist and hist[-1].get("date") == hoy:
+        hist[-1] = fila
+    else:
+        hist.append(fila)
+    try:
+        with open(HIST, "w") as f:
+            json.dump(hist[-1500:], f)
+    except Exception:
+        pass
+    return hist[-1500:]
+
+
+@app.get("/api/data")
+def api_data(force: int = 0):
+    now = time.time()
+    if not force and _cache["payload"] and now - _cache["ts"] < CACHE_TTL:
+        return JSONResponse(_cache["payload"])
+    payload = build_payload()
+    _cache.update(ts=now, payload=payload)
+    return JSONResponse(payload)
+
+
+@app.post("/api/setup")
+async def api_setup(req: dict):
+    url = (req.get("url") or "").strip()
+    token = (req.get("token") or "").strip()
+    if not url.startswith("http"):
+        return JSONResponse({"ok": False, "error": "URL no válida"}, status_code=400)
+    try:
+        n = PF.wf_export(url, token)
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)[:300]}, status_code=502)
+    _cache.update(ts=0, payload=None)
+    return {"ok": True, "activities": n}
+
+
+@app.post("/api/plan")
+async def api_plan(req: dict):
+    if not isinstance(req, dict) or "zones" not in req:
+        return JSONResponse({"ok": False, "error": "plan.json sin 'zones'"}, status_code=400)
+    with open(os.path.join(DATA, "plan.json"), "w", encoding="utf-8") as f:
+        json.dump(req, f, ensure_ascii=False, indent=1)
+    _cache.update(ts=0, payload=None)
+    return {"ok": True, "zones": len(req["zones"])}
+
+
+@app.post("/api/config")
+async def api_config(req: dict):
+    with open(os.path.join(DATA, "config.json"), "w", encoding="utf-8") as f:
+        json.dump(req, f, ensure_ascii=False, indent=1)
+    _cache.update(ts=0, payload=None)
+    return {"ok": True}
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "ts": int(time.time())}
+
+
+@app.get("/")
+def index():
+    return FileResponse(os.path.join(STATIC, "index.html"))
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "5099")))

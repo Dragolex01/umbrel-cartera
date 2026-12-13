@@ -1,0 +1,7 @@
+data/
+static/index.old.html
+__pycache__/
+*.pyc
+*.md
+export_ledger.py
+engine.py

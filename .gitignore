@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+dragolex-cartera/data/*.json
+dragolex-cartera/data/*.backup.json
+dragolex-cartera/static/index.old.html

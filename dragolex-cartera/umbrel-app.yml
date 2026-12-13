@@ -1,0 +1,31 @@
+manifestVersion: 1
+id: dragolex-cartera
+category: Finance
+name: Cartera
+version: "1.1.1"
+tagline: Tu cartera y tu plan de compras, sin depender de nadie
+icon: https://raw.githubusercontent.com/Dragolex01/umbrel-cartera/main/dragolex-cartera/icon.svg
+description: >-
+  Panel personal de inversión. Calcula posiciones, coste y plusvalías desde tu
+  propio histórico de operaciones (FIFO con el tipo de cambio de cada compra),
+  con precios de Yahoo y CoinGecko, plan de compras por zonas y resultado
+  fiscal del año.
+developer: Alex
+website: https://github.com/Dragolex01/umbrel-cartera
+repo: https://github.com/Dragolex01/umbrel-cartera
+support: https://github.com/Dragolex01/umbrel-cartera/issues
+submitter: Alex
+submission: https://github.com/Dragolex01/umbrel-cartera
+gallery: []
+releaseNotes: >-
+  1.1.1: los ajustes personales (costes de entrada y alias de cuentas) salen del
+  código y pasan a data/config.json, para poder compartir el repo sin datos.
+  1.1.0: dividendos por posición con renta anual estimada, evolución del
+  patrimonio, histórico completo de movimientos, exposición por divisa
+  corregida y la app sigue funcionando sin conexión con el último dato.
+  1.0.1: primera versión instalable.
+dependencies: []
+port: 5099
+path: ""
+defaultUsername: ""
+defaultPassword: ""
