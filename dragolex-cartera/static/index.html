@@ -141,6 +141,22 @@ body.privacy .filtrotot,body.privacy .dist{filter:blur(5px)}
 .err{color:#ef4444;font-size:11px;margin-top:8px;min-height:14px}
 .btn{display:block;width:100%;margin-top:10px;text-align:center;font-size:11.5px;color:#7cb8ff;
  background:#12253f;border:1px solid #2b5b94;border-radius:10px;padding:10px;cursor:pointer}
+.chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip2{font-size:10px;font-weight:600;padding:6px 11px;border-radius:99px;border:1px solid #22304a;
+ background:#131c2e;color:#8fa0ba;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;
+ transition:background .12s,color .12s,border-color .12s,transform .08s}
+.chip2:hover{background:#182741;border-color:#2b5b94;color:#dbe6f5}
+.chip2:active{transform:scale(.96)}
+.chip2.on{background:#12253f;border-color:#2b5b94;color:#7cb8ff}
+.chip2.on:hover{color:#7cb8ff}
+.tag{font-size:9px;font-weight:700;padding:2px 6px;border-radius:6px;text-transform:uppercase;letter-spacing:.4px}
+.tag.azul{background:#12253f;color:#7cb8ff}
+.tag.verde{background:#0f2016;color:#22c55e}
+.tag.gris{background:#1b2740;color:#94a3b8}
+.zone{font-size:10px;color:#5d6f8c}
+.ctip{position:absolute;pointer-events:none;background:#0f1729;border:1px solid #2b5b94;
+ border-radius:8px;padding:5px 8px;font-size:10px;line-height:1.45;display:none;z-index:5;white-space:nowrap;
+ color:#e6edf7}
 </style>
 </head>
 <body>
@@ -485,6 +501,26 @@ function setCh(k, v) {
   renderPatrimonio();
 }
 
+let CH = null;
+function chartMove(ev) {
+  if (!CH) return;
+  const svg = document.querySelector('#v-patrimonio svg');
+  const t = document.getElementById('ctip');
+  if (!svg || !t) return;
+  const r = svg.getBoundingClientRect();
+  const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+  const x = cx / r.width * CH.W;
+  let i = Math.round((x - CH.L) / (CH.W - CH.L - CH.R) * (CH.pts.length - 1));
+  i = Math.max(0, Math.min(CH.pts.length - 1, i));
+  const p = CH.pts[i];
+  t.innerHTML = `<b>${p.d}</b><br>${eu(p.v)}` +
+    (CH.kb && p[CH.kb] != null ? `<br><span style="color:#eab308">${CH.bn}: ${eu(p[CH.kb])}</span>` : '');
+  t.style.display = 'block';
+  t.style.left = Math.min(Math.max(0, cx - 45), r.width - 135) + 'px';
+  t.style.top = '34px';
+}
+function chartOut() { const t = document.getElementById('ctip'); if (t) t.style.display = 'none'; }
+
 function grafica() {
   const S = D.series;
   if (!S || !S.points || S.points.length < 2)
@@ -521,9 +557,11 @@ function grafica() {
   const ben = Object.entries(BN).map(([k, n]) =>
     `<span class="chip2 ${chBench === k ? 'on' : ''}" onclick="setCh('bench','${k}')">${n}</span>`).join('');
   const bFinal = kb && vB.length ? vB[vB.length - 1] : null;
-  return `<div class="card">
+  CH = {pts, W, H, L, R, kb, bn: BN[chBench] || ''};
+  return `<div class="card" style="position:relative">
     <div class="chips">${rng}</div>
-    <svg width="100%" viewBox="0 0 ${W} ${H}" style="margin-top:2px">
+    <svg width="100%" viewBox="0 0 ${W} ${H}" style="margin-top:2px" onmousemove="chartMove(event)"
+      ontouchstart="chartMove(event)" ontouchmove="chartMove(event)" onmouseleave="chartOut()">
       <path d="${area}" fill="${col}1f"/>
       <polyline points="${linea(vAll)}" fill="none" stroke="${col}" stroke-width="2"/>
       ${comp}
@@ -533,6 +571,7 @@ function grafica() {
     <div class="chips" style="margin-top:10px">${ben}<span class="chip2 ${chBench === '' ? 'on' : ''}" onclick="setCh('bench','')">Sin</span></div>
     ${bFinal != null ? `<div class="row" style="margin-top:6px"><span class="muted">Si lo aportado hubiera ido a ${BN[chBench]}</span>
       <b style="margin-left:auto">${eu(bFinal)}</b></div>` : ''}
+    <div id="ctip" class="ctip"></div>
     <div class="sub" style="margin-top:6px;line-height:1.4">Reconstruido con tu histórico de operaciones y precios de cierre.
       La comparativa invierte el 100 % de cada aportación el día que entra, así que no es una comparación justa si mantienes caja.</div>
   </div>`;
