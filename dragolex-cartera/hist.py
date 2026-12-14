@@ -202,6 +202,12 @@ def main():
                 amt = amt / fx_on(a["date"][:10])
             ext[a["date"][:10]] = ext.get(a["date"][:10], 0.0) + (amt if a["type"] == "DEPOSIT" else -amt)
 
+    # aportado acumulado (depósitos menos retiradas) para la línea de referencia
+    acc = 0.0
+    for p in serie:
+        acc += ext.get(p["d"], 0.0)
+        p["ap"] = round(acc, 2)
+
     twr, prev = 100.0, None
     for p in serie:
         f = ext.get(p["d"], 0.0)

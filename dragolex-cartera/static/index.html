@@ -90,8 +90,15 @@ input.search{width:100%;background:#1A1822;border:1px solid #2A2735;color:#F2F0F
 .filtrotot{font-size:10.5px;color:#9A95AC;margin-bottom:8px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#1A1822;border-top:1px solid #2A2735;
  padding:7px 4px calc(9px + env(safe-area-inset-bottom));z-index:30;max-width:560px;margin:0 auto}
-nav a{flex:1;text-align:center;font-size:9.5px;color:#6F6A80;text-decoration:none;font-weight:600}
-nav a .ic{display:block;font-size:17px;line-height:1.15;margin-bottom:1px}
+nav a{flex:1;min-width:0;text-align:center;font-size:8.6px;color:#6F6A80;text-decoration:none;font-weight:600;
+ padding:0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav a .ic{display:block;font-size:16px;line-height:1.15;margin-bottom:2px}
+nav a .ls{display:none}
+@media (max-width:999px){
+  nav a .lf{display:none}
+  nav a .ls{display:inline}
+  nav a{font-size:9px}
+}
 nav a.on{color:#7C4DFF}
 .dash{display:block}
 .col{min-width:0}
@@ -111,6 +118,7 @@ nav a.on{color:#7C4DFF}
   nav a.on{background:#2A2247;color:#7C4DFF}
   .dash{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:16px;align-items:start}
   .dash.dos{grid-template-columns:1.4fr 1fr}
+  .dash.pg{grid-template-columns:1.65fr 1fr}
   #v-cartera,#v-movs,#v-agenda{max-width:1040px}
   .big{font-size:36px}
   .card{padding:13px 15px;margin-bottom:14px}
@@ -161,6 +169,40 @@ body.privacy .chip{filter:blur(16px)}
 .tag.verde{background:#12301F;color:#22c55e}
 .tag.gris{background:#2A2735;color:#6F6A80}
 .zone{font-size:10px;color:#6F6A80}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-size:10.5px;color:#6F6A80;text-align:left;padding:6px 10px 8px;font-weight:600;white-space:nowrap}
+.tbl th.r,.tbl td.r{text-align:right}
+@media (max-width:999px){.dash.mk{display:flex;flex-direction:column}.dash.mk .col:last-child{order:-1}}
+.tbl td{padding:11px 10px;border-top:1px solid #252230;font-size:12.5px;vertical-align:middle;white-space:nowrap}
+@media (max-width:760px){
+  .tbl th:nth-child(2),.tbl td:nth-child(2),.tbl th:nth-child(3),.tbl td:nth-child(3),
+  .tbl th:nth-child(6),.tbl td:nth-child(6){display:none}
+  .tbl td{padding:10px 6px;font-size:11.5px}
+  .tbl th{padding:6px 6px 8px;font-size:9.5px}
+  .ccy{display:none}
+  .det{padding:12px 12px}
+  .dg{gap:10px 12px}
+  .dg{grid-template-columns:repeat(2,1fr)}
+  .dg b{font-size:12px}
+}
+.tbl tbody tr.prow{cursor:pointer}
+.tbl tbody tr.prow:hover{background:#201D2C}
+.detrow td{padding:0 0 12px;border-top:0}
+.det{background:#15131C;border:1px solid #2A2735;border-radius:14px;padding:14px 16px;display:none}
+.det.on{display:block}
+.dg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 18px}
+.dg span{display:block;font-size:10px;color:#6F6A80;text-transform:uppercase;letter-spacing:.6px}
+.dg b{display:block;font-size:13px;margin-top:3px}
+.dvb{width:64px;height:5px;background:#252230;border-radius:3px;display:flex;justify-content:flex-start;overflow:hidden}
+.dvb i{display:block;height:100%;border-radius:3px}
+.dvb.neg{justify-content:flex-end}
+.chev{color:#6F6A80;font-size:11px;transition:transform .15s;display:inline-block}
+.chev.on{transform:rotate(180deg)}
+.rep-leg{margin-top:14px}
+.rep-leg .li{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #252230;font-size:12.5px}
+.rep-leg .li:first-child{border-top:0}
+.rep-leg .li b{margin-left:auto}
+.rep-leg .li i{font-style:normal;color:#6F6A80;font-size:11px;width:82px;text-align:right}
 .ctip{position:absolute;pointer-events:none;background:#221F2E;border:1px solid #4B3A85;
  border-radius:8px;padding:5px 8px;font-size:10px;line-height:1.45;display:none;z-index:5;white-space:nowrap;
  color:#F2F0F7}
@@ -181,9 +223,11 @@ body.privacy .chip{filter:blur(16px)}
 <nav>
   <a href="#" class="on" data-v="hoy" onclick="go('hoy');return false"><span class="ic">◉</span>Hoy</a>
   <a href="#" data-v="cartera" onclick="go('cartera');return false"><span class="ic">▤</span>Cartera</a>
-  <a href="#" data-v="patrimonio" onclick="go('patrimonio');return false"><span class="ic">◕</span>Patrimonio</a>
+  <a href="#" data-v="patrimonio" onclick="go('patrimonio');return false"><span class="ic">◕</span><span class="lf">Patrimonio</span><span class="ls">Patri.</span></a>
+  <a href="#" data-v="pos" onclick="go('pos');return false"><span class="ic">▦</span><span class="lf">Posiciones</span><span class="ls">Posic.</span></a>
   <a href="#" data-v="agenda" onclick="go('agenda');return false"><span class="ic">◫</span>Agenda</a>
-  <a href="#" data-v="movs" onclick="go('movs');return false"><span class="ic">≡</span>Movimientos</a>
+  <a href="#" data-v="mercado" onclick="go('mercado');return false"><span class="ic">◎</span>Mercado</a>
+  <a href="#" data-v="movs" onclick="go('movs');return false"><span class="ic">≡</span><span class="lf">Movimientos</span><span class="ls">Movs</span></a>
 </nav>
 
 
@@ -191,7 +235,9 @@ body.privacy .chip{filter:blur(16px)}
   <section class="view on" id="v-hoy"></section>
   <section class="view" id="v-cartera"></section>
   <section class="view" id="v-patrimonio"></section>
+  <section class="view" id="v-pos"></section>
   <section class="view" id="v-agenda"></section>
+  <section class="view" id="v-mercado"></section>
   <section class="view" id="v-movs"></section>
 </main>
 
@@ -378,33 +424,109 @@ function renderPatrimonio() {
   let accs = D.by_account.filter(a => a.value_eur / net >= 0.01);
   const resto = D.by_account.filter(a => a.value_eur / net < 0.01);
   if (resto.length) accs = [...accs, {name: 'Otras (' + resto.length + ')', value_eur: resto.reduce((s, a) => s + a.value_eur, 0)}];
-  document.getElementById('v-patrimonio').innerHTML = `<div class="dash dos">
+  const tot = D.totals;
+  const pos = [...D.positions].sort((a, b) => b.pnl_pct - a.pnl_pct);
+  const maxp = Math.max(...pos.map(p => Math.abs(p.pnl_pct)), 1);
+  document.getElementById('v-patrimonio').innerHTML = `<div class="dash pg">
    <div class="col">
-    <div class="lbl">PATRIMONIO NETO</div>
-    <div class="big" style="font-size:29px">${eu(net)}</div>
-    <div class="sub ${cls(D.totals.pnl_eur)}">${pc(D.totals.pnl_pct, 1)} latente · ${eu(D.totals.pnl_eur)}</div>
-    <h2 class="t">Por clase de activo</h2>
-    <div class="donutbox">${donut(D.by_class, 116)}
-      <div class="leg">${D.by_class.map((c, i) => `<div class="li"><span class="dot" style="background:${PAL[i % PAL.length]}"></span>
-        ${c.name}<b>${e(c.value_eur / net * 100, 1)}%</b><i>${eu(c.value_eur)}</i></div>`).join('')}</div></div>
-    <h2 class="t">Por cuenta</h2>
-    <div class="donutbox">${donut(accs, 104)}
-      <div class="leg">${accs.map((c, i) => `<div class="li"><span class="dot" style="background:${PAL[i % PAL.length]}"></span>
-        ${c.name}<b>${e(c.value_eur / net * 100, 1)}%</b><i>${eu(c.value_eur)}</i></div>`).join('')}</div></div>
+    <div class="card" style="padding:16px 18px 12px">
+      <div class="lbl">VALOR DE LA CARTERA</div>
+      <div class="big" style="font-size:34px">${eu(net)}</div>
+      <div class="sub ${cls(tot.pnl_eur)}" style="margin-bottom:6px">${e(tot.pnl_pct, 1)}% · ${eu(tot.pnl_eur)} latente</div>
+      ${grafica()}
+    </div>
+    <div class="dos" style="margin-top:0">
+      <div><span>Invertido</span><b>${eu(tot.value_eur)}</b></div>
+      <div><span>Coste</span><b>${eu(tot.cost_eur)}</b></div>
+      <div><span>Realizado</span><b class="${cls(D.fiscal.realized)}">${eu(D.fiscal.realized)}</b></div>
+      <div><span>Dividendos/año</span><b>${eu(D.dividends.annual_eur)}</b></div>
+    </div>
    </div>
    <div class="col">
-    <h2 class="t">Exposición por divisa</h2>
-    ${D.by_ccy.map(c => `<div class="card"><div class="row"><b style="flex:1">${c.name}</b>
-      <span>${e(c.value_eur / net * 100, 1)}%</span><b style="width:96px;text-align:right">${eu(c.value_eur)}</b></div>
-      <div class="bar" style="margin-top:6px"><div class="barf" style="width:${c.value_eur / net * 100}%;background:${c.name === 'EUR' ? '#7C4DFF' : '#f59e0b'}"></div></div></div>`).join('')}
-    <h2 class="t">Evolución del patrimonio</h2>
-    ${grafica()}
-    <h2 class="t">Aportado vs valor</h2>
-    <div class="card row"><div style="flex:1">Coste de lo que tienes</div><b>${eu(D.totals.cost_eur)}</b></div>
-    <div class="card row"><div style="flex:1">Valor de mercado</div><b>${eu(D.totals.value_eur)}</b></div>
-    <div class="card row"><div style="flex:1">Resultado latente</div><b class="${cls(D.totals.pnl_eur)}">${eu(D.totals.pnl_eur)}</b></div>
+    <div class="card">
+      <div class="row"><div class="lbl">REPARTO</div><span class="sub muted" style="margin:0 0 0 auto;font-size:11px">${D.by_class.length} clases</span></div>
+      <div style="display:flex;justify-content:center;padding:12px 0 2px">
+        <div style="position:relative;display:inline-block">${donut(D.by_class, 188)}
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none">
+            <span class="lbl">VALOR</span><b style="font-size:17px;margin-top:2px">${eu(net)}</b></div>
+        </div>
+      </div>
+      <div class="rep-leg">${D.by_class.map((c, i) => `<div class="li">
+        <span class="dot" style="background:${PAL[i % PAL.length]};width:8px;height:8px"></span>
+        <span style="flex:1">${c.name}</span><b>${e(c.value_eur / net * 100, 1)} %</b><i>${eu(c.value_eur)}</i></div>`).join('')}</div>
+    </div>
+    <div class="card">
+      <div class="lbl">POR CUENTA</div>
+      <div class="rep-leg">${accs.map((c, i) => `<div class="li">
+        <span class="dot" style="background:${PAL[(i + 3) % PAL.length]};width:8px;height:8px"></span>
+        <span style="flex:1">${c.name}</span><b>${e(c.value_eur / net * 100, 1)} %</b><i>${eu(c.value_eur)}</i></div>`).join('')}</div>
+    </div>
+    <div class="card">
+      <div class="lbl">CÓMO VA CADA POSICIÓN</div>
+      <div class="sub muted" style="font-size:11px;margin:2px 0 8px">Lo que gana o pierde lo que sigue dentro, sobre lo que costó.</div>
+      ${pos.map(p => `<div class="row" style="padding:8px 0;border-top:1px solid #252230">
+        <div style="flex:1;min-width:0"><b style="font-size:12.5px">${p.symbol}</b><span class="zz">${p.account}</span></div>
+        <div class="dvb ${p.pnl_pct < 0 ? 'neg' : ''}"><i style="width:${Math.min(Math.abs(p.pnl_pct), maxp) / maxp * 100}%;background:${p.pnl_pct >= 0 ? '#22c55e' : '#ef4444'}"></i></div>
+        <div style="width:78px;text-align:right"><b class="${cls(p.pnl_eur)}" style="font-size:12px">${p.pnl_pct >= 0 ? '+' : ''}${e(p.pnl_pct, 2)} %</b>
+          <span class="zz" style="display:block;margin:1px 0 0">${eu(p.pnl_eur)}</span></div>
+      </div>`).join('')}
+    </div>
    </div>
   </div>`;
+}
+
+let posFiltro = 'todas', posOpen = null;
+function setPosFiltro(f) { posFiltro = f; renderPos(); }
+function togglePos(sym) { posOpen = (posOpen === sym ? null : sym); renderPos(); }
+
+function renderPos() {
+  let rows = [...D.positions].sort((a, b) => b.value_eur - a.value_eur);
+  if (posFiltro === 'win') rows = rows.filter(p => p.pnl_eur >= 0);
+  if (posFiltro === 'lose') rows = rows.filter(p => p.pnl_eur < 0);
+  const tot = D.totals.net_eur;
+  const fil = [['todas', 'Todas'], ['win', 'Ganando'], ['lose', 'Perdiendo']]
+    .map(([k, n]) => `<span class="chip2 ${posFiltro === k ? 'on' : ''}" onclick="setPosFiltro('${k}')">${n}</span>`).join('');
+  document.getElementById('v-pos').innerHTML = `<div class="card" style="padding:14px 14px 6px">
+    <div class="row" style="margin-bottom:6px"><div class="lbl">POSICIONES</div>
+      <span class="muted" style="font-size:11px;margin-left:8px">${rows.length} de ${D.positions.length}</span></div>
+    <div class="chips" style="margin-bottom:6px">${fil}</div>
+    <div style="overflow-x:auto">
+    <table class="tbl"><thead><tr>
+      <th>Activo</th><th class="r">Cantidad</th><th class="r">Precio medio</th><th class="r">Precio</th>
+      <th class="r">Valor</th><th class="r">Peso</th><th class="r">Sin realizar</th><th></th></tr></thead>
+    <tbody>${rows.map(p => {
+      const d = D.detail[p.symbol] || {};
+      const abierta = posOpen === p.symbol;
+      const pm = p.qty ? p.cost_eur / p.qty : 0;
+      return `<tr class="prow" onclick="togglePos('${p.symbol}')">
+        <td><b>${p.symbol}</b><span class="zz" style="display:block;margin:1px 0 0">${p.account}</span></td>
+        <td class="r">${e(p.qty, 3)}</td>
+        <td class="r">${e(pm, 2)} ${p.ccy}</td>
+        <td class="r">${e(p.price, 2)}<span class="ccy"> ${p.ccy}</span></td>
+        <td class="r"><b>${eu(p.value_eur)}</b></td>
+        <td class="r">${e(p.value_eur / tot * 100, 1)} %</td>
+        <td class="r"><b class="${cls(p.pnl_eur)}">${p.pnl_pct >= 0 ? '+' : ''}${e(p.pnl_pct, 2)} %</b>
+          <span class="zz" style="display:block;margin:1px 0 0">${eu(p.pnl_eur)}</span></td>
+        <td class="r"><span class="chev ${abierta ? 'on' : ''}">⌄</span></td></tr>
+      <tr class="detrow"><td colspan="8"><div class="det ${abierta ? 'on' : ''}">
+        <div class="dg">
+          <div><span>Precio medio</span><b>${e(pm, 2)} ${p.ccy}</b></div>
+          <div><span>Cantidad</span><b>${e(p.qty, 3)}</b></div>
+          <div><span>Coste</span><b>${eu(p.cost_eur)}</b></div>
+          <div><span>Realizado</span><b class="${cls((d.realized || 0))}">${eu(d.realized || 0)}</b></div>
+          <div><span>Dividendos</span><b>${eu(d.div_eur || 0)}</b></div>
+          <div><span>Resultado total</span><b class="${cls((p.pnl_eur || 0) + (d.realized || 0))}">${eu((p.pnl_eur || 0) + (d.realized || 0))}</b></div>
+          <div><span>Primera compra</span><b>${fechaCorta(d.first_buy)}</b></div>
+          <div><span>Última operación</span><b>${fechaCorta(d.last_op)}</b></div>
+          <div><span>Cuenta</span><b style="font-size:12px">${p.account}</b></div>
+        </div></div></td></tr>`}).join('')}
+    </tbody></table></div></div>`;
+}
+
+function fechaCorta(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('es-ES', {day: '2-digit', month: 'short', year: 'numeric'});
 }
 
 const TIPOS = {BUY: ['Compra', 'red'], SELL: ['Venta', 'green'], DEPOSIT: ['Aportación', 'muted'],
@@ -498,7 +620,7 @@ async function setup() {
 }
 
 
-let chBench = localStorage.getItem('chBench') || 'sp500';
+let chBench = localStorage.getItem('chBench') || 'ap';
 let chRango = localStorage.getItem('chRango') || 'todo';
 const BN = {sp500: 'S&P 500', ixic: 'Nasdaq 100', msci: 'MSCI World'};
 
@@ -532,12 +654,12 @@ function grafica() {
   const S = D.series;
   if (!S || !S.points || S.points.length < 2)
     return `<div class="card"><div class="empty">Sin histórico suficiente todavía.</div></div>`;
-  const dias = {'1m': 31, '3m': 92, '6m': 182, '1a': 365, 'todo': 99999}[chRango] || 99999;
+  const dias = {'7d': 7, '30d': 30, '90d': 90, '1a': 365, 'todo': 99999}[chRango] || 99999;
   const fin = new Date(S.points[S.points.length - 1].d);
   const corte = new Date(fin.getTime() - dias * 86400000);
   let pts = S.points.filter(p => new Date(p.d) >= corte);
   if (pts.length < 2) pts = S.points.slice(-2);
-  const kb = chBench ? 'b_' + chBench : null;
+  const kb = chBench ? (chBench === 'ap' ? 'ap' : 'b_' + chBench) : null;
   const vB = kb ? pts.map(p => p[kb]) : [];
   for (let i = 1; i < vB.length; i++) if (vB[i] == null) vB[i] = vB[i - 1];
   const todos = pts.map(p => p.v).concat(vB.filter(x => x != null));
@@ -559,12 +681,13 @@ function grafica() {
   if (kb && vB.every(x => x != null)) {
     comp = `<polyline points="${linea(vB)}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
   }
-  const rng = [['1m', '1M'], ['3m', '3M'], ['6m', '6M'], ['1a', '1A'], ['todo', 'Todo']]
+  const rng = [['7d', '7D'], ['30d', '30D'], ['90d', '90D'], ['1a', '1A'], ['todo', 'Todo']]
     .map(([k, n]) => `<span class="chip2 ${chRango === k ? 'on' : ''}" onclick="setCh('rango','${k}')">${n}</span>`).join('');
-  const ben = Object.entries(BN).map(([k, n]) =>
+  const benAll = [['ap', 'Aportado'], ...Object.entries(BN)];
+  const ben = benAll.map(([k, n]) =>
     `<span class="chip2 ${chBench === k ? 'on' : ''}" onclick="setCh('bench','${k}')">${n}</span>`).join('');
   const bFinal = kb && vB.length ? vB[vB.length - 1] : null;
-  CH = {pts, W, H, L, R, kb, bn: BN[chBench] || ''};
+  CH = {pts, W, H, L, R, kb, bn: chBench === 'ap' ? 'Aportado' : (BN[chBench] || '')};
   return `<div class="card" style="position:relative">
     <div class="chips">${rng}</div>
     <svg width="100%" viewBox="0 0 ${W} ${H}" style="margin-top:2px" onmousemove="chartMove(event)"
@@ -576,11 +699,109 @@ function grafica() {
     <div class="row" style="margin-top:2px"><span class="muted">${pts[0].d.slice(0, 7)} → ${pts[pts.length - 1].d.slice(0, 7)}</span>
       <b style="margin-left:auto;color:${col}">${dif >= 0 ? '+' : ''}${eu(dif)}</b></div>
     <div class="chips" style="margin-top:10px">${ben}<span class="chip2 ${chBench === '' ? 'on' : ''}" onclick="setCh('bench','')">Sin</span></div>
-    ${bFinal != null ? `<div class="row" style="margin-top:6px"><span class="muted">Si lo aportado hubiera ido a ${BN[chBench]}</span>
+    ${bFinal != null ? `<div class="row" style="margin-top:6px"><span class="muted">${chBench === 'ap' ? 'Aportado acumulado' : 'Si lo aportado hubiera ido a ' + (BN[chBench] || '')}</span>
       <b style="margin-left:auto">${eu(bFinal)}</b></div>` : ''}
+    <div class="row" style="margin-top:4px;gap:14px;font-size:10.5px" class="muted">
+      <span><i style="display:inline-block;width:14px;height:2px;background:${col};vertical-align:middle;margin-right:5px"></i>Valor</span>
+      ${kb && vB.length ? `<span><i style="display:inline-block;width:14px;height:0;border-top:2px dashed #f59e0b;vertical-align:middle;margin-right:5px"></i>${CH.bn}</span>` : ''}
+    </div>
     <div id="ctip" class="ctip"></div>
     <div class="sub" style="margin-top:6px;line-height:1.4">Reconstruido con tu histórico de operaciones y precios de cierre.
       La comparativa invierte el 100 % de cada aportación el día que entra, así que no es una comparación justa si mantienes caja.</div>
+  </div>`;
+}
+
+
+let ecImpact = 'hm', ecCcy = ['USD','EUR'];
+function setEcImpact(v) { ecImpact = (ecImpact === v ? 'hm' : v); renderMercado(); }
+function togCcy(c) {
+  ecCcy = ecCcy.includes(c) ? ecCcy.filter(x => x !== c) : [...ecCcy, c];
+  if (!ecCcy.length) ecCcy = [c];
+  renderMercado();
+}
+
+function gauge(v, label) {
+  const cx = 100, cy = 100, r = 72;
+  const seg = [['#e11d48', 0, 25], ['#f97316', 25, 45], ['#eab308', 45, 55], ['#22c55e', 55, 75], ['#16a34a', 75, 100]];
+  const ang = x => Math.PI * (1 - x / 100);
+  const pt = (x, rad) => [cx + rad * Math.cos(ang(x)), cy - rad * Math.sin(ang(x))];
+  let paths = '';
+  seg.forEach(([col, a, b]) => {
+    const [x1, y1] = pt(a, r), [x2, y2] = pt(b, r);
+    paths += `<path d="M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)}"
+      fill="none" stroke="${col}" stroke-width="13" stroke-linecap="butt" opacity=".9"/>`;
+  });
+  const [nx, ny] = pt(v, r - 20);
+  const col = v < 25 ? '#e11d48' : v < 45 ? '#f97316' : v < 55 ? '#eab308' : v < 75 ? '#22c55e' : '#16a34a';
+  return `<svg viewBox="0 0 200 128" width="100%" style="max-width:320px;display:block;margin:0 auto">
+    ${paths}
+    <circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="5" fill="#fff"/>
+    <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="${cx}" cy="${cy}" r="4" fill="#fff"/>
+    <text x="${cx}" y="${cy - 22}" text-anchor="middle" fill="#F2F0F7" font-size="34" font-weight="700">${v}</text>
+    <text x="${cx}" y="${cy + 24}" text-anchor="middle" fill="${col}" font-size="11" font-weight="700">${label}</text>
+    <text x="${cx - r}" y="${cy + 16}" text-anchor="middle" fill="#6F6A80" font-size="8">0</text>
+    <text x="${cx + r}" y="${cy + 16}" text-anchor="middle" fill="#6F6A80" font-size="8">100</text>
+  </svg>`;
+}
+
+function renderMercado() {
+  const f = D.fng || {};
+  const ev = ((D.econ || {}).events) || [];
+  const ccys = [...new Set(ev.map(e => e.ccy).filter(Boolean))].sort();
+  const impactOk = e => ecImpact === 'all' ? true : (ecImpact === 'hm' ? e.impact !== 'Low' : e.impact === 'High');
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const dentro = ev.filter(e => {
+    const d = new Date(e.date);
+    return d >= new Date(hoy.getTime() - 86400000) && impactOk(e) && ecCcy.includes(e.ccy);
+  });
+  const porDia = {};
+  dentro.forEach(e => {
+    const d = new Date(e.date).toLocaleDateString('es-ES', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Madrid'});
+    (porDia[d] = porDia[d] || []).push(e);
+  });
+  const chipCcy = ccys.map(c => `<span class="chip2 ${ecCcy.includes(c) ? 'on' : ''}" onclick="togCcy('${c}')">${c}</span>`).join('');
+  const imp = [['hm', 'Alto y medio'], ['high', 'Solo alto'], ['all', 'Todos']]
+    .map(([k, n]) => `<span class="chip2 ${ecImpact === k ? 'on' : ''}" onclick="setEcImpact('${k}')">${n}</span>`).join('');
+  const dif = (a, b) => (a != null && b != null) ? (a > b ? `↑${a - b}` : a < b ? `↓${b - a}` : 'igual') : '';
+  document.getElementById('v-mercado').innerHTML = `<div class="dash pg mk">
+    <div class="col">
+      <div class="card">
+        <div class="row"><div class="lbl">CALENDARIO ECONÓMICO</div>
+          <span class="muted" style="font-size:10.5px;margin-left:auto">hora peninsular (España)</span></div>
+        <div class="lbl" style="margin:14px 0 6px;color:#6F6A80">IMPORTANCIA</div>
+        <div class="chips">${imp}</div>
+        <div class="lbl" style="margin:12px 0 6px;color:#6F6A80">DIVISA</div>
+        <div class="chips">${chipCcy}</div>
+        ${Object.entries(porDia).map(([dia, lista]) => `
+          <h2 class="t" style="margin:16px 0 2px">${dia}</h2>
+          ${lista.map(e => {
+            const t = new Date(e.date).toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid'});
+            const col = e.impact === 'High' ? '#ef4444' : e.impact === 'Medium' ? '#f59e0b' : '#6F6A80';
+            return `<div class="row" style="padding:9px 0;border-top:1px solid #252230">
+              <div style="width:44px;color:#9A95AC;font-size:11.5px;flex:none">${t}</div>
+              <div style="width:3px;height:22px;border-radius:2px;background:${col};flex:none"></div>
+              <div style="width:34px;font-size:10.5px;color:#9A95AC;flex:none">${e.ccy}</div>
+              <div style="flex:1;min-width:0"><div style="font-size:12.5px">${e.t}</div>
+                <div class="muted" style="font-size:10.5px">previsto ${e.forecast || '—'} · anterior ${e.previous || '—'}</div></div>
+            </div>`;
+          }).join('')}`).join('')}
+        ${!dentro.length ? '<div class="empty" style="padding:20px 0">Sin eventos con esos filtros.</div>' : ''}
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <div class="row"><div class="lbl">MIEDO Y CODICIA · CRIPTO</div>
+          <span class="muted" style="font-size:10.5px;margin-left:auto">${new Date().toLocaleDateString('es-ES', {day: 'numeric', month: 'short', year: 'numeric'})}</span></div>
+        ${f.value != null ? gauge(f.value, f.label) : '<div class="empty">Sin datos</div>'}
+        <div class="dos" style="margin-top:10px">
+          <div><span>Ayer</span><b>${f.ayer ?? '—'}</b><span style="font-size:10px;color:#6F6A80">${dif(f.value, f.ayer)}</span></div>
+          <div><span>Hace 7 días</span><b>${f.semana ?? '—'}</b><span style="font-size:10px;color:#6F6A80">${dif(f.value, f.semana)}</span></div>
+          <div><span>Hace 30 días</span><b>${f.mes ?? '—'}</b><span style="font-size:10px;color:#6F6A80">${dif(f.value, f.mes)}</span></div>
+        </div>
+        <div class="sub muted" style="font-size:10px;margin-top:10px">Fuente: Crypto Fear &amp; Greed Index de Alternative.me. Solo mide cripto, no acciones.</div>
+      </div>
+    </div>
   </div>`;
 }
 
@@ -614,7 +835,7 @@ function renderAgenda() {
 
 function render() {
   if (D.empty) { renderSetup(); return; }
-  renderHoy(); renderCartera(); renderPatrimonio(); renderAgenda(); renderMovs();
+  renderHoy(); renderCartera(); renderPatrimonio(); renderPos(); renderAgenda(); renderMercado(); renderMovs();
   const f = D.fiscal;
   const chip = document.getElementById('fiscal');
   chip.textContent = window.innerWidth < 480 ? `Fiscal · ${eu(f.realized)}` : `Fiscal ${f.year} · ${eu(f.realized)}`;

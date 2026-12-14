@@ -202,6 +202,60 @@ def calendar_data(positions):
     return out
 
 
+FNG_ES = {"Extreme Fear": "Miedo extremo", "Fear": "Miedo", "Neutral": "Neutral",
+          "Greed": "Codicia", "Extreme Greed": "Codicia extrema"}
+
+
+def fear_greed():
+    """Fear & Greed cripto (Alternative.me), con histórico para la aguja y la comparativa."""
+    cache = load_json("fng.json", {}) or {}
+    if cache.get("value") is not None and time.time() - cache.get("_ts", 0) < 1800:
+        return cache
+    try:
+        d = _get("https://api.alternative.me/fng/?limit=31")
+        rows = d["data"]
+        hist = [int(r["value"]) for r in reversed(rows)]  # antiguo -> nuevo
+        v = int(rows[0]["value"])
+        out = {"_ts": int(time.time()), "value": v, "hist": hist,
+               "label": FNG_ES.get(rows[0]["value_classification"], rows[0]["value_classification"]),
+               "ayer": int(rows[1]["value"]) if len(rows) > 1 else None,
+               "semana": int(rows[7]["value"]) if len(rows) > 7 else None,
+               "mes": int(rows[30]["value"]) if len(rows) > 30 else None}
+    except Exception:
+        return cache
+    try:
+        with open(os.path.join(DATA, "fng.json"), "w") as f:
+            json.dump(out, f)
+    except Exception:
+        pass
+    return out
+
+
+def econ_calendar():
+    """Calendario económico semanal (ForexFactory, JSON público)."""
+    cache = load_json("econ.json", {}) or {}
+    if cache.get("events") and time.time() - cache.get("_ts", 0) < 10800:
+        return cache
+    eventos = []
+    for name in ("ff_calendar_thisweek.json", "ff_calendar_nextweek.json"):
+        try:
+            data = _get("https://nfs.faireconomy.media/" + name, timeout=20)
+        except Exception:
+            continue
+        for e in data or []:
+            eventos.append({"t": e.get("title"), "ccy": e.get("country"), "date": e.get("date"),
+                            "impact": e.get("impact"), "forecast": e.get("forecast") or "",
+                            "previous": e.get("previous") or ""})
+    eventos.sort(key=lambda x: x["date"] or "")
+    out = {"_ts": int(time.time()), "events": eventos}
+    try:
+        with open(os.path.join(DATA, "econ.json"), "w") as f:
+            json.dump(out, f)
+    except Exception:
+        pass
+    return out
+
+
 def load_series(max_points=420, net=None, inv=None, cash=None):
     """Serie histórica reconstruida (hist.py) reducida para enviar al móvil."""
     d = load_json("series.json", None)
@@ -396,6 +450,24 @@ def build_payload():
     for m in movs:
         m["value_eur"] = m["amount_eur"]
 
+    # detalle por símbolo para el desplegable de la tabla de posiciones
+    real_sym = port.get("realized") or {}
+    detail = {}
+    for m in movs:
+        sym = m.get("symbol")
+        if not sym:
+            continue
+        d = detail.setdefault(sym, {"first_buy": None, "last_op": None, "div_eur": 0.0})
+        dia = (m.get("date") or "")[:10]
+        if m["type"] in ("BUY", "TRANSFER_IN") and (not d["first_buy"] or dia < d["first_buy"]):
+            d["first_buy"] = dia
+        if dia > (d["last_op"] or ""):
+            d["last_op"] = dia
+        if m["type"] == "DIVIDEND":
+            d["div_eur"] += m.get("amount_eur") or 0.0
+    for sym, d in detail.items():
+        d["realized"] = round(real_sym.get(sym, 0.0), 2)
+
     return {
         "ts": int(time.time()),
         "price_ts": price_ts,
@@ -418,6 +490,9 @@ def build_payload():
         "dividends": {"rows": div_rows, "annual_eur": round(div_total, 2)},
         "calendar": calendar_data(rows),
         "series": load_series(420, net, total, cash_eur),
+        "detail": detail,
+        "fng": fear_greed(),
+        "econ": econ_calendar(),
         "history": save_snapshot(net, total, cash_eur, total_cost),
         "fiscal": {"year": year, "realized": round(realized.get(year, 0), 2),
                    "rents": round(rents.get(year, 0), 2),
