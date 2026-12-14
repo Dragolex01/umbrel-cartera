@@ -2,7 +2,7 @@ manifestVersion: 1
 id: dragolex-cartera
 category: Finance
 name: Cartera
-version: "1.5.1"
+version: "1.5.3"
 tagline: Tu cartera y tu plan de compras, sin depender de nadie
 icon: https://raw.githubusercontent.com/Dragolex01/umbrel-cartera/main/dragolex-cartera/icon.svg
 description: >-
@@ -18,6 +18,10 @@ submitter: Alex
 submission: https://github.com/Dragolex01/umbrel-cartera
 gallery: []
 releaseNotes: >-
+  1.5.3: los tokens (BP) ya no muestran dividendos; Yahoo devolvía los de British Petroleum
+  por colisión de ticker e inflaba la renta anual a 14.500 EUR.
+  1.5.2: el botón de privacidad difumina toda la pantalla (antes dejaba ver el % latente
+  y algunos importes).
   1.5.1: los botones del gráfico (tramos y comparativa) tienen estilo de botón, y al pasar
   el ratón por la gráfica se ve la fecha, el patrimonio y el índice de ese día.
   1.5.0: gráfica de evolución del patrimonio reconstruida desde el histórico de operaciones,

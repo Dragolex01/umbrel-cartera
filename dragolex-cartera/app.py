@@ -378,6 +378,8 @@ def build_payload():
     divs = dividends([r["symbol"] for r in rows if r["type"] != "crypto"])
     div_rows, div_total = [], 0.0
     for r in rows:
+        if r["type"] == "crypto":
+            continue  # un token no reparte dividendos (BP colisiona con British Petroleum en Yahoo)
         d = divs.get(r["symbol"])
         if not d:
             continue
