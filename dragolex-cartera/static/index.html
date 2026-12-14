@@ -106,7 +106,7 @@ nav a.on{color:#4a9eff}
   nav a.on{background:#12253f;color:#7cb8ff}
   .dash{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:16px;align-items:start}
   .dash.two{grid-template-columns:1.4fr 1fr}
-  #v-cartera,#v-movs{max-width:1040px}
+  #v-cartera,#v-movs,#v-agenda{max-width:1040px}
   .big{font-size:36px}
   .card{padding:13px 15px;margin-bottom:14px}
   .zrow,.mv1,.mv2,.li{font-size:12.5px}
@@ -159,6 +159,7 @@ body.privacy .filtrotot,body.privacy .dist{filter:blur(5px)}
   <a href="#" class="on" data-v="hoy" onclick="go('hoy');return false"><span class="ic">◉</span>Hoy</a>
   <a href="#" data-v="cartera" onclick="go('cartera');return false"><span class="ic">▤</span>Cartera</a>
   <a href="#" data-v="patrimonio" onclick="go('patrimonio');return false"><span class="ic">◕</span>Patrimonio</a>
+  <a href="#" data-v="agenda" onclick="go('agenda');return false"><span class="ic">◫</span>Agenda</a>
   <a href="#" data-v="movs" onclick="go('movs');return false"><span class="ic">≡</span>Movimientos</a>
 </nav>
 
@@ -167,6 +168,7 @@ body.privacy .filtrotot,body.privacy .dist{filter:blur(5px)}
   <section class="view on" id="v-hoy"></section>
   <section class="view" id="v-cartera"></section>
   <section class="view" id="v-patrimonio"></section>
+  <section class="view" id="v-agenda"></section>
   <section class="view" id="v-movs"></section>
 </main>
 
@@ -472,9 +474,37 @@ async function setup() {
   }
 }
 
+function renderAgenda() {
+  const ev = (D.calendar || []).filter(x => x.date >= new Date().toISOString().slice(0, 10));
+  const mes = d => new Date(d + 'T00:00:00').toLocaleDateString('es-ES', {month: 'long', year: 'numeric'});
+  const dia = d => new Date(d + 'T00:00:00').toLocaleDateString('es-ES', {day: '2-digit'});
+  const sem = d => new Date(d + 'T00:00:00').toLocaleDateString('es-ES', {weekday: 'short'});
+  const TIPO = {earnings: ['Resultados', 'azul'], div_pay: ['Dividendo', 'verde'], div_ex: ['Ex-dividendo', 'gris']};
+  let html = `<div class="lbl">PRÓXIMOS 6 MESES</div>`;
+  if (!ev.length) {
+    html += `<div class="card row"><span>Sin eventos próximos</span></div>`;
+  }
+  let lastMes = '';
+  ev.forEach(x => {
+    const [t, cls] = TIPO[x.type] || [x.type, 'gris'];
+    const m = mes(x.date);
+    if (m !== lastMes) { html += `<h2 class="t">${m}</h2>`; lastMes = m; }
+    let extra = '';
+    if (x.type === 'div_pay') extra = `${eu(x.amount_eur, 2)} netos <span class="sub">· ${e(x.qty, 2)} × ${e(x.per_share, 2)} ${x.ccy} · bruto ${eu(x.amount_gross_eur, 2)}</span>`;
+    if (x.type === 'earnings') extra = x.estimated ? '<span class="sub">fecha estimada</span>' : '<span class="sub">fecha confirmada</span>';
+    if (x.type === 'div_ex') extra = '<span class="sub">último día con derecho al dividendo</span>';
+    if (x.estimated && x.type !== 'earnings') extra += ' <span class="sub">· estimado</span>';
+    html += `<div class="card row">
+      <div class="zsym" style="width:52px"><b style="font-size:15px">${dia(x.date)}</b><span class="zz">${sem(x.date)}</span></div>
+      <div class="zmid"><span class="zpx">${x.symbol} <span class="tag ${cls}">${t}</span></span><span class="zband">${extra}</span></div>
+    </div>`;
+  });
+  document.getElementById('v-agenda').innerHTML = html;
+}
+
 function render() {
   if (D.empty) { renderSetup(); return; }
-  renderHoy(); renderCartera(); renderPatrimonio(); renderMovs();
+  renderHoy(); renderCartera(); renderPatrimonio(); renderAgenda(); renderMovs();
   const f = D.fiscal;
   const chip = document.getElementById('fiscal');
   chip.textContent = window.innerWidth < 480 ? `Fiscal · ${eu(f.realized)}` : `Fiscal ${f.year} · ${eu(f.realized)}`;

@@ -95,6 +95,112 @@ def dividends(symbols):
     return data
 
 
+_YH = {"op": None, "crumb": None, "ts": 0}
+
+
+def _yahoo_opener():
+    """Sesión con cookie + crumb (necesaria para quoteSummary). Caduca cada 12 h."""
+    import http.cookiejar
+    import urllib.parse
+    if _YH["op"] and time.time() - _YH["ts"] < 43200 and _YH["crumb"]:
+        return _YH["op"], _YH["crumb"]
+    cj = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+    op.addheaders = [("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")]
+    try:
+        op.open("https://fc.yahoo.com", timeout=12)
+    except Exception:
+        pass
+    crumb = op.open("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=12).read().decode()
+    _YH.update(op=op, crumb=urllib.parse.quote(crumb), ts=time.time())
+    return op, _YH["crumb"]
+
+
+def calendar_data(positions):
+    """Próximos eventos: resultados, fecha ex-dividendo y pago de dividendo."""
+    cache_path = os.path.join(DATA, "calendar.json")
+    cache = load_json("calendar.json", {}) or {}
+    if time.time() - cache.get("_ts", 0) < 43200:
+        return cache.get("data", [])
+    hoy = time.time()
+    out = []
+    try:
+        op, crumb = _yahoo_opener()
+    except Exception:
+        return cache.get("data", [])
+    divs = dividends([p["symbol"] for p in positions]) or {}
+    fx_eur = PF.fx_now() if hasattr(PF, "fx_now") else None
+    if not fx_eur:
+        try:
+            d = _get("https://query1.finance.yahoo.com/v8/finance/chart/EURUSD=X?range=5d&interval=1d")
+            fx_eur = d["chart"]["result"][0]["meta"].get("regularMarketPrice") or 1.1
+        except Exception:
+            fx_eur = 1.1
+
+    vistos = set()
+    for p in positions:
+        sym = p["symbol"]
+        if sym in CRYPTO or sym in vistos:
+            continue
+        vistos.add(sym)
+        try:
+            import urllib.parse
+            u = (f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{sym}"
+                 f"?modules=calendarEvents,summaryDetail&crumb={crumb}")
+            d = json.load(op.open(u, timeout=12))
+            r = d["quoteSummary"]["result"][0]
+        except Exception:
+            continue
+        ce = r.get("calendarEvents", {}) or {}
+        eds = (ce.get("earnings", {}) or {}).get("earningsDate") or []
+        fechas = [x.get("fmt") for x in eds if x.get("fmt")]
+        if fechas:
+            est = len(fechas) > 1
+            fut = [f for f in fechas if f >= time.strftime("%Y-%m-%d", time.gmtime(hoy))]
+            if fut:
+                out.append({"date": fut[0], "type": "earnings", "symbol": sym,
+                            "estimated": est})
+        info = divs.get(sym) or {}
+        per_year = info.get("per_year") or 0
+        per_share = info.get("last_amount") or 0
+        ccy = info.get("ccy") or "USD"
+        if per_year and per_share:
+            qty_total = sum(x["qty"] for x in positions if x["symbol"] == sym)
+            bruto = qty_total * per_share
+            eur = bruto / fx_eur if ccy == "USD" else bruto
+            neto = eur * (0.85 if ccy == "USD" else 0.81)
+            # próxima fecha de pago: la que dé Yahoo si aún no pasó; si no, estimada por frecuencia
+            exc = (ce.get("exDividendDate", {}) or {}).get("fmt")
+            pay = (ce.get("dividendDate", {}) or {}).get("fmt")
+            paso = 365 // per_year
+            base = pay or info.get("last_date")
+            if base:
+                import datetime as _dt
+                b = _dt.date.fromisoformat(base)
+                while b < _dt.date.today():
+                    b += _dt.timedelta(days=paso)
+                if b > _dt.date.today():
+                    out.append({"date": b.isoformat(), "type": "div_pay", "symbol": sym,
+                                "amount_eur": round(neto, 2), "amount_gross_eur": round(eur, 2),
+                                "per_share": per_share, "ccy": ccy, "qty": round(qty_total, 4),
+                                "estimated": base != pay})
+                if exc:
+                    e = _dt.date.fromisoformat(exc)
+                    while e < _dt.date.today():
+                        e += _dt.timedelta(days=paso)
+                    if e > _dt.date.today():
+                        out.append({"date": e.isoformat(), "type": "div_ex", "symbol": sym,
+                                    "estimated": True})
+    out.sort(key=lambda x: (x["date"], x["type"]))
+    out = [e for e in out if e["date"] <= time.strftime("%Y-%m-%d", time.gmtime(hoy + 180 * 86400))]
+    try:
+        with open(cache_path, "w") as f:
+            json.dump({"_ts": time.time(), "data": out}, f)
+    except Exception:
+        pass
+    return out
+
+
 def load_json(name, default=None):
     p = os.path.join(DATA, name)
     if not os.path.exists(p):
@@ -288,6 +394,7 @@ def build_payload():
         "accounts_list": sorted({r["account"] for r in rows} | {c["account"] for c in cash}),
         "symbols_list": sorted({r["symbol"] for r in rows} | {z["symbol"] for z in plan["zones"]}),
         "dividends": {"rows": div_rows, "annual_eur": round(div_total, 2)},
+        "calendar": calendar_data(rows),
         "history": save_snapshot(net, total, cash_eur, total_cost),
         "fiscal": {"year": year, "realized": round(realized.get(year, 0), 2),
                    "rents": round(rents.get(year, 0), 2),
@@ -418,7 +525,9 @@ def health():
 
 @app.get("/")
 def index():
-    return FileResponse(os.path.join(STATIC, "index.html"))
+    # sin caché: cada versión nueva se ve al recargar
+    return FileResponse(os.path.join(STATIC, "index.html"),
+                        headers={"Cache-Control": "no-cache, must-revalidate"})
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
