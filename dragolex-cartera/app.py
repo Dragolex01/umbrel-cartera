@@ -231,22 +231,75 @@ def fear_greed():
     return out
 
 
+def _ff_xml():
+    """Alternativa en XML del mismo feed (el JSON devuelve 429 con frecuencia). No trae 'actual'."""
+    import xml.etree.ElementTree as ET
+    from datetime import datetime
+    req = urllib.request.Request("https://nfs.faireconomy.media/ff_calendar_thisweek.xml",
+                                 headers={"User-Agent": "Mozilla/5.0"})
+    raw = urllib.request.urlopen(req, timeout=25).read().decode("windows-1252", errors="ignore")
+    root = ET.fromstring(raw)
+    out = []
+    for ev in root.findall("event"):
+        def g(k):
+            return (ev.findtext(k) or "").strip()
+        d, t = g("date"), g("time")
+        if not d:
+            continue
+        try:
+            dt = datetime.strptime(d + " " + (t or "12:00am"), "%m-%d-%Y %I:%M%p")
+            iso = dt.strftime("%Y-%m-%dT%H:%M:%S-05:00")
+        except Exception:
+            continue
+        out.append({"t": g("title"), "ccy": g("country"), "date": iso,
+                    "impact": g("impact") or "Low", "forecast": g("forecast"),
+                    "previous": g("previous"), "actual": ""})
+    return out
+
+
+TV_IMP = {1: "High", 0: "Medium", -1: "Low"}
+
+
+def _tv_calendar():
+    """Calendario económico de TradingView (público): trae actual, previsto, anterior y país."""
+    import urllib.request as _u
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    frm = (now - timedelta(days=1)).strftime("%Y-%m-%dT00:00:00.000Z")
+    to = (now + timedelta(days=8)).strftime("%Y-%m-%dT00:00:00.000Z")
+    paises = "US,EU,GB,JP,CN,CH,CA,AU,NZ,DE,FR,IT,ES"
+    url = (f"https://economic-calendar.tradingview.com/events?from={frm}&to={to}&countries={paises}")
+    req = _u.Request(url, headers={"User-Agent": "Mozilla/5.0", "Origin": "https://www.tradingview.com",
+                                   "Referer": "https://www.tradingview.com/"})
+    d = json.load(_u.urlopen(req, timeout=25))
+    out = []
+    for e in d.get("result") or []:
+        f = lambda k: ("" if e.get(k) is None else str(e.get(k)))
+        out.append({"t": e.get("title"), "ccy": e.get("currency") or e.get("country"),
+                    "pais": e.get("country") or "", "date": e.get("date"),
+                    "impact": TV_IMP.get(e.get("importance"), "Low"),
+                    "forecast": f("forecast"), "previous": f("previous"), "actual": f("actual")})
+    return out
+
+
 def econ_calendar():
     """Calendario económico semanal (ForexFactory, JSON público)."""
     cache = load_json("econ.json", {}) or {}
-    if cache.get("events") and time.time() - cache.get("_ts", 0) < 10800:
+    if cache.get("events") and time.time() - cache.get("_ts", 0) < 600:
         return cache
     eventos = []
-    for name in ("ff_calendar_thisweek.json", "ff_calendar_nextweek.json"):
+    try:
+        eventos = _tv_calendar()
+    except Exception:
+        eventos = []
+    if not eventos:
         try:
-            data = _get("https://nfs.faireconomy.media/" + name, timeout=20)
+            eventos = _ff_xml()
         except Exception:
-            continue
-        for e in data or []:
-            eventos.append({"t": e.get("title"), "ccy": e.get("country"), "date": e.get("date"),
-                            "impact": e.get("impact"), "forecast": e.get("forecast") or "",
-                            "previous": e.get("previous") or ""})
+            eventos = []
     eventos.sort(key=lambda x: x["date"] or "")
+    if not eventos:
+        return cache  # no sobrescribir con una descarga fallida
     out = {"_ts": int(time.time()), "events": eventos}
     try:
         with open(os.path.join(DATA, "econ.json"), "w") as f:
