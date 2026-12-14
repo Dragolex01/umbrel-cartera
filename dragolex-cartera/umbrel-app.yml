@@ -2,7 +2,7 @@ manifestVersion: 1
 id: dragolex-cartera
 category: Finance
 name: Cartera
-version: "1.5.3"
+version: "1.6.1"
 tagline: Tu cartera y tu plan de compras, sin depender de nadie
 icon: https://raw.githubusercontent.com/Dragolex01/umbrel-cartera/main/dragolex-cartera/icon.svg
 description: >-
@@ -18,6 +18,9 @@ submitter: Alex
 submission: https://github.com/Dragolex01/umbrel-cartera
 gallery: []
 releaseNotes: >-
+  1.6.1: aspecto oscuro estilo NexoTrade (fondo #121118, tarjetas #1A1822, acento violeta).
+  1.6.0: nuevo aspecto, tema claro con tarjetas blancas y acento violeta (estilo NexoTrade),
+  logo propio y botón de apunte destacado.
   1.5.3: los tokens (BP) ya no muestran dividendos; Yahoo devolvía los de British Petroleum
   por colisión de ticker e inflaba la renta anual a 14.500 EUR.
   1.5.2: el botón de privacidad difumina toda la pantalla (antes dejaba ver el % latente
