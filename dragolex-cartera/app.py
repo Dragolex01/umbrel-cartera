@@ -7,6 +7,7 @@ vienen de Yahoo y CoinGecko. Sin base de datos, sin nube.
 """
 import json
 import os
+import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -199,6 +200,25 @@ def calendar_data(positions):
     except Exception:
         pass
     return out
+
+
+def load_series(max_points=420, net=None, inv=None, cash=None):
+    """Serie histórica reconstruida (hist.py) reducida para enviar al móvil."""
+    d = load_json("series.json", None)
+    if not d:
+        return None
+    pts = d.get("points") or []
+    hoy = time.strftime("%Y-%m-%d")
+    if pts and net and pts[-1]["d"] < hoy:
+        pts.append({"d": hoy, "v": round(net, 2), "inv": round(inv or 0, 2),
+                    "cash": round(cash or 0, 2), "twr": pts[-1].get("twr", 100.0)})
+    elif pts and net:
+        pts[-1].update({"v": round(net, 2), "inv": round(inv or 0, 2), "cash": round(cash or 0, 2)})
+    if len(pts) > max_points:
+        paso = len(pts) / max_points
+        pts = [pts[int(i * paso)] for i in range(max_points - 1)] + [pts[-1]]
+    return {"start": d.get("start"), "bench": d.get("bench") or {},
+            "points": [{k: v for k, v in p.items()} for p in pts]}
 
 
 def load_json(name, default=None):
@@ -395,6 +415,7 @@ def build_payload():
         "symbols_list": sorted({r["symbol"] for r in rows} | {z["symbol"] for z in plan["zones"]}),
         "dividends": {"rows": div_rows, "annual_eur": round(div_total, 2)},
         "calendar": calendar_data(rows),
+        "series": load_series(420, net, total, cash_eur),
         "history": save_snapshot(net, total, cash_eur, total_cost),
         "fiscal": {"year": year, "realized": round(realized.get(year, 0), 2),
                    "rents": round(rents.get(year, 0), 2),
@@ -448,6 +469,31 @@ async def api_setup(req: dict):
         return JSONResponse({"ok": False, "error": str(exc)[:300]}, status_code=502)
     _cache.update(ts=0, payload=None)
     return {"ok": True, "activities": n}
+
+
+@app.post("/api/reimport")
+def api_reimport():
+    """Reimporta el histórico con las credenciales ya guardadas en data/source.json."""
+    src = load_json("source.json", {}) or {}
+    url, token = src.get("url"), src.get("token")
+    if not url or not token:
+        return JSONResponse({"ok": False, "error": "Sin credenciales guardadas"}, status_code=400)
+    try:
+        n = PF.wf_export(url, token)
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)[:300]}, status_code=502)
+    _cache.update(ts=0, payload=None)
+    # la serie histórica se recalcula en segundo plano (descarga precios de Yahoo)
+    threading.Thread(target=_regen_series, daemon=True).start()
+    return {"ok": True, "activities": n, "series": "recalculando"}
+
+
+def _regen_series():
+    try:
+        import hist
+        hist.main()
+    except Exception:
+        pass
 
 
 @app.post("/api/plan")

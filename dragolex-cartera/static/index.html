@@ -105,7 +105,7 @@ nav a.on{color:#4a9eff}
   nav a .ic{display:inline;font-size:13px;margin:0 6px 0 0}
   nav a.on{background:#12253f;color:#7cb8ff}
   .dash{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:16px;align-items:start}
-  .dash.two{grid-template-columns:1.4fr 1fr}
+  .dash.dos{grid-template-columns:1.4fr 1fr}
   #v-cartera,#v-movs,#v-agenda{max-width:1040px}
   .big{font-size:36px}
   .card{padding:13px 15px;margin-bottom:14px}
@@ -355,7 +355,7 @@ function renderPatrimonio() {
   let accs = D.by_account.filter(a => a.value_eur / net >= 0.01);
   const resto = D.by_account.filter(a => a.value_eur / net < 0.01);
   if (resto.length) accs = [...accs, {name: 'Otras (' + resto.length + ')', value_eur: resto.reduce((s, a) => s + a.value_eur, 0)}];
-  document.getElementById('v-patrimonio').innerHTML = `<div class="dash two">
+  document.getElementById('v-patrimonio').innerHTML = `<div class="dash dos">
    <div class="col">
     <div class="lbl">PATRIMONIO NETO</div>
     <div class="big" style="font-size:29px">${eu(net)}</div>
@@ -375,7 +375,7 @@ function renderPatrimonio() {
       <span>${e(c.value_eur / net * 100, 1)}%</span><b style="width:96px;text-align:right">${eu(c.value_eur)}</b></div>
       <div class="bar" style="margin-top:6px"><div class="barf" style="width:${c.value_eur / net * 100}%;background:${c.name === 'EUR' ? '#4a9eff' : '#eab308'}"></div></div></div>`).join('')}
     <h2 class="t">Evolución del patrimonio</h2>
-    ${spark(D.history || [])}
+    ${grafica()}
     <h2 class="t">Aportado vs valor</h2>
     <div class="card row"><div style="flex:1">Coste de lo que tienes</div><b>${eu(D.totals.cost_eur)}</b></div>
     <div class="card row"><div style="flex:1">Valor de mercado</div><b>${eu(D.totals.value_eur)}</b></div>
@@ -472,6 +472,70 @@ async function setup() {
   } catch (e) {
     msg.innerHTML = '<span class="red">' + e.message + '</span>';
   }
+}
+
+
+let chBench = localStorage.getItem('chBench') || 'sp500';
+let chRango = localStorage.getItem('chRango') || 'todo';
+const BN = {sp500: 'S&P 500', ixic: 'Nasdaq 100', msci: 'MSCI World'};
+
+function setCh(k, v) {
+  if (k === 'bench') { chBench = (chBench === v ? '' : v); localStorage.setItem('chBench', chBench); }
+  else { chRango = v; localStorage.setItem('chRango', v); }
+  renderPatrimonio();
+}
+
+function grafica() {
+  const S = D.series;
+  if (!S || !S.points || S.points.length < 2)
+    return `<div class="card"><div class="empty">Sin histórico suficiente todavía.</div></div>`;
+  const dias = {'1m': 31, '3m': 92, '6m': 182, '1a': 365, 'todo': 99999}[chRango] || 99999;
+  const fin = new Date(S.points[S.points.length - 1].d);
+  const corte = new Date(fin.getTime() - dias * 86400000);
+  let pts = S.points.filter(p => new Date(p.d) >= corte);
+  if (pts.length < 2) pts = S.points.slice(-2);
+  const kb = chBench ? 'b_' + chBench : null;
+  const vB = kb ? pts.map(p => p[kb]) : [];
+  for (let i = 1; i < vB.length; i++) if (vB[i] == null) vB[i] = vB[i - 1];
+  const todos = pts.map(p => p.v).concat(vB.filter(x => x != null));
+  let min = Math.min(...todos), max = Math.max(...todos);
+  const margen = (max - min) * 0.06 || 1;
+  min -= margen; max += margen;
+  const W = 340, H = 148, L = 4, R = 4, T = 8, B = 10;
+  const X = i => L + i * (W - L - R) / (pts.length - 1);
+  const Y = v => T + (1 - (v - min) / (max - min)) * (H - T - B);
+  const linea = arr => arr.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const vAll = pts.map(p => p.v);
+  const col = vAll[vAll.length - 1] >= vAll[0] ? '#22c55e' : '#ef4444';
+  const area = `M${X(0)},${H - B} ` + vAll.map((v, i) => `L${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ') +
+               ` L${X(pts.length - 1)},${H - B} Z`;
+  const dif = vAll[vAll.length - 1] - vAll[0];
+  const t0 = pts[0].twr, t1 = pts[pts.length - 1].twr;
+  const pct = (t0 && t1) ? (t1 / t0 - 1) * 100 : (vAll[0] ? dif / vAll[0] * 100 : 0);
+  let comp = '';
+  if (kb && vB.every(x => x != null)) {
+    comp = `<polyline points="${linea(vB)}" fill="none" stroke="#eab308" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  }
+  const rng = [['1m', '1M'], ['3m', '3M'], ['6m', '6M'], ['1a', '1A'], ['todo', 'Todo']]
+    .map(([k, n]) => `<span class="chip2 ${chRango === k ? 'on' : ''}" onclick="setCh('rango','${k}')">${n}</span>`).join('');
+  const ben = Object.entries(BN).map(([k, n]) =>
+    `<span class="chip2 ${chBench === k ? 'on' : ''}" onclick="setCh('bench','${k}')">${n}</span>`).join('');
+  const bFinal = kb && vB.length ? vB[vB.length - 1] : null;
+  return `<div class="card">
+    <div class="chips">${rng}</div>
+    <svg width="100%" viewBox="0 0 ${W} ${H}" style="margin-top:2px">
+      <path d="${area}" fill="${col}1f"/>
+      <polyline points="${linea(vAll)}" fill="none" stroke="${col}" stroke-width="2"/>
+      ${comp}
+    </svg>
+    <div class="row" style="margin-top:2px"><span class="muted">${pts[0].d.slice(0, 7)} → ${pts[pts.length - 1].d.slice(0, 7)}</span>
+      <b style="margin-left:auto;color:${col}">${dif >= 0 ? '+' : ''}${eu(dif)}</b></div>
+    <div class="chips" style="margin-top:10px">${ben}<span class="chip2 ${chBench === '' ? 'on' : ''}" onclick="setCh('bench','')">Sin</span></div>
+    ${bFinal != null ? `<div class="row" style="margin-top:6px"><span class="muted">Si lo aportado hubiera ido a ${BN[chBench]}</span>
+      <b style="margin-left:auto">${eu(bFinal)}</b></div>` : ''}
+    <div class="sub" style="margin-top:6px;line-height:1.4">Reconstruido con tu histórico de operaciones y precios de cierre.
+      La comparativa invierte el 100 % de cada aportación el día que entra, así que no es una comparación justa si mantienes caja.</div>
+  </div>`;
 }
 
 function renderAgenda() {
