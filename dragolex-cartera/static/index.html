@@ -379,6 +379,7 @@ function syncEstado() {
 
 function tarjetaSync() {
   const e = syncEstado();
+  if (!D.can_sync) return '';
   return `<div class="card row">
     <span class="dot" style="background:${e.col}"></span>
     <div style="flex:1;min-width:0"><span style="font-size:12px">Sincronización</span>
@@ -398,6 +399,18 @@ function sincronizar() {
 }
 
 function renderHoy() {
+  if (!D.positions.length && !D.movs.length) {
+    document.getElementById('v-hoy').innerHTML = `
+      <div class="lbl">PRIMEROS PASOS</div>
+      <div class="card" style="padding:16px 18px">
+        <div class="big" style="font-size:24px">Tu cartera está vacía</div>
+        <div class="sub muted">1 · Pulsa <b>＋</b> (arriba a la derecha) y apunta tu primera compra, venta o aportación.</div>
+        <div class="sub muted">2 · Con eso se calculan el patrimonio, el P&amp;L, los movimientos y la fiscalidad (FIFO).</div>
+        <div class="sub muted">3 · Opcional: añade un plan de zonas para que la app te avise de precios por Telegram.</div>
+        <div class="btn" style="margin-top:12px" onclick="showSheet()">Añadir mi primer apunte</div>
+      </div>`;
+    return;
+  }
   const t = D.totals, inv = t.invested_pct, liq = 100 - inv;
   const zonas = D.plan.zones.filter(z => z.state === 'pendiente' && z.price)
     .sort((a, b) => (a.inside === b.inside) ? (a.dist_pct - b.dist_pct) : (a.inside ? -1 : 1)).slice(0, 6);
@@ -409,7 +422,9 @@ function renderHoy() {
   const enZona = D.plan.zones.filter(z => z.inside && z.state === 'pendiente');
   if (enZona.length) alertas.push(`<div class="card row"><span class="dot" style="background:#22c55e"></span>
     <div style="flex:1">${enZona.length} zona(s) en precio: ${enZona.map(z => z.symbol).join(', ')}</div></div>`);
-  alertas.push(`<div class="card row"><span class="dot" style="background:#f59e0b"></span>
+  if (t.cash_eur < -0.01) alertas.push(`<div class="card row"><span class="dot" style="background:#ef4444"></span>
+    <div style="flex:1">Efectivo negativo<div class="sub" style="font-size:10.5px">apunta la aportación o el ingreso que financió la compra</div></div><b class="red">${eu(t.cash_eur)}</b></div>`);
+  if (D.plan.pending || D.plan.zones.length) alertas.push(`<div class="card row"><span class="dot" style="background:#f59e0b"></span>
     <div style="flex:1">Pendiente del plan</div><b class="amber">${eu(D.plan.pending)}</b></div>`);
 
   document.getElementById('v-hoy').innerHTML = `<div class="dash">
@@ -455,6 +470,16 @@ function renderHoy() {
 }
 
 function renderCartera() {
+  if (!D.plan.sectors.length) {
+    document.getElementById('v-cartera').innerHTML = `
+      <div class="lbl">PLAN DE COMPRAS</div>
+      <div class="card" style="padding:16px 18px">
+        <div class="big" style="font-size:22px">Sin plan todavía</div>
+        <div class="sub muted">Cuando tengas un plan (objetivo, sectores y zonas de precio) aquí verás
+          cuánto te falta en cada sector y qué toca comprar.</div>
+      </div>`;
+    return;
+  }
   const goal = D.plan.goal;
   const realPlan = D.plan.sectors.reduce((a, s) => a + (s.real || 0), 0);
   document.getElementById('v-cartera').innerHTML = `
@@ -537,6 +562,16 @@ function simula() {
 }
 
 function renderPatrimonio() {
+  if (!D.positions.length) {
+    document.getElementById('v-patrimonio').innerHTML = `
+      <div class="lbl">PATRIMONIO</div>
+      <div class="card" style="padding:16px 18px">
+        <div class="big" style="font-size:22px">Aún no hay nada que valorar</div>
+        <div class="sub muted">En cuanto apuntes una compra verás el reparto por clase y cuenta,
+          cómo va cada posición y la gráfica de tu evolución.</div>
+      </div>`;
+    return;
+  }
   const net = D.totals.net_eur;
   let accs = D.by_account.filter(a => a.value_eur / net >= 0.01);
   const resto = D.by_account.filter(a => a.value_eur / net < 0.01);
@@ -597,6 +632,16 @@ function setPosFiltro(f) { posFiltro = f; renderPos(); }
 function togglePos(sym) { posOpen = (posOpen === sym ? null : sym); renderPos(); }
 
 function renderPos() {
+  if (!D.positions.length) {
+    document.getElementById('v-pos').innerHTML = `
+      <div class="card" style="padding:16px 18px">
+        <div class="lbl">POSICIONES</div>
+        <div class="big" style="font-size:22px">Sin posiciones</div>
+        <div class="sub muted">Apunta una compra con el botón ＋ y aparecerá aquí con su precio medio,
+          su peso y lo que gana o pierde.</div>
+      </div>`;
+    return;
+  }
   let rows = [...D.positions].sort((a, b) => b.value_eur - a.value_eur);
   if (posFiltro === 'win') rows = rows.filter(p => p.pnl_eur >= 0);
   if (posFiltro === 'lose') rows = rows.filter(p => p.pnl_eur < 0);
@@ -652,6 +697,16 @@ const TIPOS = {BUY: ['Compra', 'red'], SELL: ['Venta', 'green'], DEPOSIT: ['Apor
   TRANSFER_OUT: ['Traspaso −', 'muted'], TAX: ['Impuesto', 'red']};
 
 function renderMovs() {
+  if (!D.movs.length) {
+    document.getElementById('v-movs').innerHTML = `
+      <div class="card" style="padding:16px 18px">
+        <div class="lbl">MOVIMIENTOS</div>
+        <div class="big" style="font-size:22px">Sin movimientos</div>
+        <div class="sub muted">Aquí saldrán todas tus compras, ventas, dividendos, aportaciones y retiradas.</div>
+        <div class="btn" style="margin-top:12px" onclick="showSheet()">Añadir el primero</div>
+      </div>`;
+    return;
+  }
   const accs = ['todas', ...new Set(D.movs.map(m => m.account).filter(Boolean))];
   let rows = D.movs.filter(m =>
     (filtro.acc === 'todas' || m.account === filtro.acc) &&
@@ -699,17 +754,29 @@ function renderSetup() {
   document.getElementById('stamp').textContent = 'sin datos todavía';
   document.getElementById('v-hoy').innerHTML = `
     <div class="lbl">PRIMER ARRANQUE</div>
-    <div class="big" style="font-size:24px">Conectar con Wealthfolio</div>
-    <div class="sub muted">La app se trae tu histórico una vez y a partir de ahí calcula sola.
-      El token se guarda dentro de la app, nunca en el código.</div>
-    <h2 class="t">URL del MCP</h2>
-    <input class="search" id="surl" value="http://wealthfolio_server_1:8088/mcp">
-    <h2 class="t">Token</h2>
-    <input class="search" id="stoken" type="password" placeholder="wfp_…">
-    <h2 class="t">Plan de compras (opcional)</h2>
-    <input class="search" type="file" id="splan" accept=".json">
-    <div class="btn" onclick="setup()">Importar operaciones</div>
+    <div class="big" style="font-size:26px">Empieza tu cartera</div>
+    <div class="sub muted">Aquí no hay nada todavía. Puedes meter tus operaciones a mano —una compra,
+      una venta, una aportación o una retirada— o traer tu histórico de Wealthfolio si ya lo usas.</div>
+    <div class="btn" onclick="empezar()">Empezar de cero (meter a mano)</div>
+
+    <h2 class="t" style="margin-top:26px">O importar desde Wealthfolio</h2>
+    <details class="card" style="padding:14px 16px">
+      <summary style="cursor:pointer;font-size:13px">Conectar con el MCP de Wealthfolio</summary>
+      <div class="sub muted" style="margin-top:8px">Se trae el histórico una vez; el token se queda dentro de la app.</div>
+      <h2 class="t">URL del MCP</h2>
+      <input class="search" id="surl" value="http://wealthfolio_server_1:8088/mcp">
+      <h2 class="t">Token</h2>
+      <input class="search" id="stoken" type="password" placeholder="wfp_…">
+      <h2 class="t">Plan de compras (opcional, .json)</h2>
+      <input class="search" type="file" id="splan" accept=".json">
+      <div class="btn" onclick="setup()">Importar operaciones</div>
+    </details>
     <div class="empty" id="setupmsg"></div>`;
+}
+
+function empezar() {
+  try { localStorage.setItem('empezar', '1'); } catch (e) {}
+  render();
 }
 
 async function setup() {
@@ -1000,7 +1067,9 @@ function renderAgenda() {
 }
 
 function render() {
-  if (D.empty) { renderSetup(); return; }
+  if (D.empty && !localStorage.getItem('empezar')) { renderSetup(); return; }
+  document.querySelector('nav').style.display = '';
+  document.getElementById('fiscal').style.display = '';
   renderHoy(); renderCartera(); renderPatrimonio(); renderPos(); renderAgenda(); renderMercado(); renderMovs();
   const f = D.fiscal;
   const chip = document.getElementById('fiscal');
@@ -1015,7 +1084,7 @@ function render() {
     px = (mismoDia ? 'precios hoy ' : 'precios ' + d.toLocaleDateString('es-ES', {day: '2-digit', month: '2-digit'}) + ' ') + hm;
   }
   const se = syncEstado();
-  document.getElementById('stamp').textContent = `visto ${when} · ${px} · sync ${se.txt}`;
+  document.getElementById('stamp').textContent = `visto ${when} · ${px}` + (D.can_sync ? ` · sync ${se.txt}` : '');
 }
 
 const TIPO_UI = [["BUY", "Compra"], ["SELL", "Venta"], ["DIVIDEND", "Dividendo"],

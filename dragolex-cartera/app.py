@@ -393,7 +393,22 @@ def load_json(name, default=None):
 
 
 def has_ledger():
-    return os.path.exists(os.path.join(DATA, "ledger.json"))
+    """Hay datos si existe el ledger importado o apuntes metidos a mano."""
+    return (os.path.exists(os.path.join(DATA, "ledger.json"))
+            or os.path.exists(os.path.join(DATA, "manual.json")))
+
+
+def ensure_ledger():
+    """Crea un ledger vacío para poder empezar de cero con apuntes manuales."""
+    p = os.path.join(DATA, "ledger.json")
+    if not os.path.exists(p):
+        try:
+            os.makedirs(DATA, exist_ok=True)
+            with open(p, "w") as f:
+                json.dump({"exported_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                           "accounts": {}, "activities": []}, f)
+        except Exception:
+            pass
 
 
 def refresh_cash_if_stale():
@@ -410,9 +425,34 @@ def refresh_cash_if_stale():
         pass
 
 
+def empty_payload():
+    """Payload con todo a cero: el que se ve antes de meter nada."""
+    year = time.strftime("%Y")
+    f, e = fear_greed(), econ_calendar()
+    sy = load_json("sync.json", {}) or {}
+    return {
+        "ts": int(time.time()), "empty": True, "price_ts": None, "fx_eur_usd": None,
+        "totals": {"value_eur": 0.0, "cost_eur": 0.0, "pnl_eur": 0.0, "pnl_pct": 0.0,
+                   "cash_eur": 0.0, "net_eur": 0.0, "invested_pct": 0.0},
+        "day": {"eur": 0.0, "pct": 0.0},
+        "positions": [], "cash": [], "by_account": [], "by_class": [], "by_ccy": [],
+        "plan": {"goal": 0, "sectors": [], "zones": [], "pending": 0},
+        "movs": [], "accounts_list": [], "symbols_list": [],
+        "dividends": {"rows": [], "annual_eur": 0.0},
+        "calendar": [], "calendar_past": [], "series": None, "detail": {},
+        "sync": sy, "can_sync": False,
+        "updated": {"prices": None, "fng": f.get("_ts"), "econ": e.get("_ts"), "calendar": None,
+                    "divs": None, "ledger": None, "series": None, "sync": sy.get("ts")},
+        "fng": f, "econ": e, "history": [],
+        "fiscal": {"year": year, "realized": 0.0, "rents": 0.0, "prev": {}, "base": 0.0,
+                   "cuota": 0.0, "perdidas": {"importe": 0.0, "caduca": str(int(year) + 4)},
+                   "sin_coste": []},
+    }
+
+
 def build_payload():
     if not has_ledger():
-        return {"ts": int(time.time()), "empty": True}
+        return empty_payload()
     port = PF.build()
     refresh_cash_if_stale()
     plan = load_json("plan.json") or {"total_goal": 0, "zones": []}
@@ -620,6 +660,7 @@ def build_payload():
         "calendar": _cal["next"], "calendar_past": _cal["past"],
         "series": load_series(420, net, total, cash_eur),
         "sync": load_json("sync.json", {}) or {},
+        "can_sync": bool((load_json("source.json", {}) or {}).get("url")),
         "updated": {
             "prices": price_ts,
             "fng": (load_json("fng.json", {}) or {}).get("_ts"),
@@ -785,6 +826,7 @@ async def api_activity(req: dict):
     act = {"date": fecha, "type": t, "symbol": (req.get("symbol") or "").upper().strip() or None,
            "qty": q, "unitPrice": px, "amount": amount, "fee": fee or None,
            "currency": ccy, "account": cuenta, "notes": (req.get("notes") or "").strip() or None}
+    ensure_ledger()
     saved = PF.add_manual(act)
     _cache.update(ts=0, payload=None)
     return {"ok": True, "activity": saved}
