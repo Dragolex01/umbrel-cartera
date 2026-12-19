@@ -84,6 +84,8 @@ def dividends(symbols):
                 "per_year": len(ult12) or len(items[-4:]),
                 "ttm": round(sum(x["amount"] for x in ult12), 4) if ult12 else round(items[-1]["amount"] * 4, 4),
                 "ccy": res["meta"].get("currency"),
+                "hist": [{"date": time.strftime("%Y-%m-%d", time.gmtime(x["date"])),
+                          "amount": x["amount"]} for x in items[-14:]],
             }
         except Exception:
             data[sym] = None
@@ -121,14 +123,17 @@ def calendar_data(positions):
     """Próximos eventos: resultados, fecha ex-dividendo y pago de dividendo."""
     cache_path = os.path.join(DATA, "calendar.json")
     cache = load_json("calendar.json", {}) or {}
-    if time.time() - cache.get("_ts", 0) < 43200:
-        return cache.get("data", [])
+    if isinstance(cache.get("next"), list) and time.time() - cache.get("_ts", 0) < 43200:
+        return {"next": cache["next"], "past": cache.get("past", [])}
+    _old = cache.get("data") if isinstance(cache.get("data"), list) else None
+    if _old is not None and time.time() - cache.get("_ts", 0) < 43200:
+        return {"next": _old, "past": []}
     hoy = time.time()
     out = []
     try:
         op, crumb = _yahoo_opener()
     except Exception:
-        return cache.get("data", [])
+        return {"next": _old or [], "past": cache.get("past", [])}
     divs = dividends([p["symbol"] for p in positions]) or {}
     fx_eur = PF.fx_now() if hasattr(PF, "fx_now") else None
     if not fx_eur:
@@ -139,6 +144,7 @@ def calendar_data(positions):
             fx_eur = 1.1
 
     vistos = set()
+    past = []
     for p in positions:
         sym = p["symbol"]
         if sym in CRYPTO or sym in vistos:
@@ -157,10 +163,14 @@ def calendar_data(positions):
         fechas = [x.get("fmt") for x in eds if x.get("fmt")]
         if fechas:
             est = len(fechas) > 1
-            fut = [f for f in fechas if f >= time.strftime("%Y-%m-%d", time.gmtime(hoy))]
+            hoy_s0 = time.strftime("%Y-%m-%d", time.gmtime(hoy))
+            fut = [f for f in fechas if f >= hoy_s0]
             if fut:
                 out.append({"date": fut[0], "type": "earnings", "symbol": sym,
                             "estimated": est})
+            pasadas = [f for f in fechas if f < hoy_s0]
+            for f in pasadas[-1:]:
+                past.append({"date": f, "type": "earnings", "symbol": sym, "estimated": False})
         info = divs.get(sym) or {}
         per_year = info.get("per_year") or 0
         per_share = info.get("last_amount") or 0
@@ -192,14 +202,47 @@ def calendar_data(positions):
                     if e > _dt.date.today():
                         out.append({"date": e.isoformat(), "type": "div_ex", "symbol": sym,
                                     "estimated": True})
+    # dividendos ya pagados (últimos 12 meses), con la cantidad actual -> aproximado
+    hoy_s = time.strftime("%Y-%m-%d", time.gmtime(hoy))
+    limite = time.strftime("%Y-%m-%d", time.gmtime(hoy - 365 * 86400))
+    for p in positions:
+        sym = p["symbol"]
+        if sym in CRYPTO:
+            continue
+        info = divs.get(sym) or {}
+        ccy = info.get("ccy") or "USD"
+        qty_total = sum(x["qty"] for x in positions if x["symbol"] == sym)
+        for h in (info.get("hist") or []):
+            if h["date"] < limite or h["date"] >= hoy_s:
+                continue
+            bruto = qty_total * h["amount"]
+            eur = bruto / fx_eur if ccy == "USD" else bruto
+            neto = eur * (0.85 if ccy == "USD" else 0.81)
+            past.append({"date": h["date"], "type": "div_paid", "symbol": sym,
+                         "amount_eur": round(neto, 2), "amount_gross_eur": round(eur, 2),
+                         "per_share": h["amount"], "ccy": ccy, "qty": round(qty_total, 4),
+                         "estimated": True})
+    # arrastrar el histórico guardado y quitar duplicados
+    for x in (cache.get("past") or []):
+        if x.get("date", "") < hoy_s:
+            past.append(x)
+    vistos_p = set()
+    limpio = []
+    for x in sorted(past, key=lambda y: y.get("date", ""), reverse=True):
+        k = (x.get("date"), x.get("type"), x.get("symbol"))
+        if k in vistos_p:
+            continue
+        vistos_p.add(k)
+        limpio.append(x)
+    past = [x for x in limpio if x.get("date", "") >= limite][:400]
     out.sort(key=lambda x: (x["date"], x["type"]))
     out = [e for e in out if e["date"] <= time.strftime("%Y-%m-%d", time.gmtime(hoy + 180 * 86400))]
     try:
         with open(cache_path, "w") as f:
-            json.dump({"_ts": time.time(), "data": out}, f)
+            json.dump({"_ts": time.time(), "next": out, "past": past}, f)
     except Exception:
         pass
-    return out
+    return {"next": out, "past": past}
 
 
 FNG_ES = {"Extreme Fear": "Miedo extremo", "Fear": "Miedo", "Neutral": "Neutral",
@@ -521,6 +564,7 @@ def build_payload():
     for sym, d in detail.items():
         d["realized"] = round(real_sym.get(sym, 0.0), 2)
 
+    _cal = calendar_data(rows)
     return {
         "ts": int(time.time()),
         "price_ts": price_ts,
@@ -541,7 +585,7 @@ def build_payload():
         "accounts_list": sorted({r["account"] for r in rows} | {c["account"] for c in cash}),
         "symbols_list": sorted({r["symbol"] for r in rows} | {z["symbol"] for z in plan["zones"]}),
         "dividends": {"rows": div_rows, "annual_eur": round(div_total, 2)},
-        "calendar": calendar_data(rows),
+        "calendar": _cal["next"], "calendar_past": _cal["past"],
         "series": load_series(420, net, total, cash_eur),
         "detail": detail,
         "fng": fear_greed(),

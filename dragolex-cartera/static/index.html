@@ -833,31 +833,52 @@ function renderMercado() {
   </div>`;
 }
 
+let agPastOpen = false;
+function toggleAgPast() { agPastOpen = !agPastOpen; renderAgenda(); }
+
 function renderAgenda() {
-  const ev = (D.calendar || []).filter(x => x.date >= new Date().toISOString().slice(0, 10));
+  const hoyISO = new Date().toISOString().slice(0, 10);
+  const ev = (D.calendar || []).filter(x => x.date >= hoyISO);
+  const past = (D.calendar_past || []).filter(x => x.date <= hoyISO).sort((a, b) => b.date < a.date ? -1 : 1);
   const mes = d => new Date(d + 'T00:00:00').toLocaleDateString('es-ES', {month: 'long', year: 'numeric'});
   const dia = d => new Date(d + 'T00:00:00').toLocaleDateString('es-ES', {day: '2-digit'});
   const sem = d => new Date(d + 'T00:00:00').toLocaleDateString('es-ES', {weekday: 'short'});
-  const TIPO = {earnings: ['Resultados', 'azul'], div_pay: ['Dividendo', 'verde'], div_ex: ['Ex-dividendo', 'gris']};
-  let html = `<div class="lbl">PRÓXIMOS 6 MESES</div>`;
-  if (!ev.length) {
-    html += `<div class="card row"><span>Sin eventos próximos</span></div>`;
-  }
-  let lastMes = '';
-  ev.forEach(x => {
+  const TIPO = {earnings: ['Resultados', 'azul'], div_pay: ['Dividendo', 'verde'],
+    div_ex: ['Ex-dividendo', 'gris'], div_paid: ['Dividendo cobrado', 'verde']};
+  const fila = (x) => {
     const [t, cls] = TIPO[x.type] || [x.type, 'gris'];
-    const m = mes(x.date);
-    if (m !== lastMes) { html += `<h2 class="t">${m}</h2>`; lastMes = m; }
     let extra = '';
-    if (x.type === 'div_pay') extra = `${eu(x.amount_eur, 2)} netos <span class="sub">· ${e(x.qty, 2)} × ${e(x.per_share, 2)} ${x.ccy} · bruto ${eu(x.amount_gross_eur, 2)}</span>`;
+    if (x.type === 'div_pay' || x.type === 'div_paid') extra = `${eu(x.amount_eur, 2)} netos <span class="sub">· ${e(x.qty, 2)} × ${e(x.per_share, 2)} ${x.ccy} · bruto ${eu(x.amount_gross_eur, 2)}</span>`;
     if (x.type === 'earnings') extra = x.estimated ? '<span class="sub">fecha estimada</span>' : '<span class="sub">fecha confirmada</span>';
     if (x.type === 'div_ex') extra = '<span class="sub">último día con derecho al dividendo</span>';
     if (x.estimated && x.type !== 'earnings') extra += ' <span class="sub">· estimado</span>';
-    html += `<div class="card row">
+    return `<div class="card row">
       <div class="zsym" style="width:52px"><b style="font-size:15px">${dia(x.date)}</b><span class="zz">${sem(x.date)}</span></div>
       <div class="zmid"><span class="zpx">${x.symbol} <span class="tag ${cls}">${t}</span></span><span class="zband">${extra}</span></div>
     </div>`;
+  };
+  let html = `<div class="lbl">PRÓXIMOS 6 MESES</div>`;
+  if (!ev.length) html += `<div class="card row"><span>Sin eventos próximos</span></div>`;
+  let lastMes = '';
+  ev.forEach(x => {
+    const m = mes(x.date);
+    if (m !== lastMes) { html += `<h2 class="t">${m}</h2>`; lastMes = m; }
+    html += fila(x);
   });
+  if (past.length) {
+    html += `<div class="card row" style="cursor:pointer;margin-top:18px" onclick="toggleAgPast()">
+      <b style="font-size:13px">Anteriores</b>
+      <span class="muted" style="font-size:11px;margin-left:8px">${past.length} eventos</span>
+      <span class="chev ${agPastOpen ? 'on' : ''}" style="margin-left:auto">⌄</span></div>`;
+    if (agPastOpen) {
+      lastMes = '';
+      past.forEach(x => {
+        const m = mes(x.date);
+        if (m !== lastMes) { html += `<h2 class="t">${m}</h2>`; lastMes = m; }
+        html += fila(x);
+      });
+    }
+  }
   document.getElementById('v-agenda').innerHTML = html;
 }
 

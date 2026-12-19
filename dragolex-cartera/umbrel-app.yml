@@ -2,7 +2,7 @@ manifestVersion: 1
 id: dragolex-cartera
 category: Finance
 name: Cartera
-version: "1.8.1"
+version: "1.8.2"
 tagline: Tu cartera y tu plan de compras, sin depender de nadie
 icon: https://raw.githubusercontent.com/Dragolex01/umbrel-cartera/main/dragolex-cartera/icon.svg
 description: >-
@@ -18,6 +18,8 @@ submitter: Alex
 submission: https://github.com/Dragolex01/umbrel-cartera
 gallery: []
 releaseNotes: >-
+  1.8.2: Agenda con bloque "Anteriores" plegado por defecto (dividendos ya cobrados y
+  resultados pasados); el historial se conserva entre refrescos.
   1.8.1: calendario economico con fuente TradingView (columna ACTUAL, paises: EE.UU., zona
   euro, Reino Unido...) y refresco cada 10 minutos. Filtros por importancia y por pais.
   1.8.0: pestana Mercado con calendario economico semanal (ForexFactory) e indice
