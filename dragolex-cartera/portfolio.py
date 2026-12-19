@@ -142,6 +142,12 @@ def build(fx_now=None):
     realizado_year = collections.defaultdict(float)
     ganado_year = collections.defaultdict(float)   # solo ventas en positivo
     perdido_year = collections.defaultdict(float)  # solo ventas en negativo
+    # desglose por producto: futuros (Bitunix, Quantfury) vs spot
+    FUTUROS = {"Bitunix", "Quantfury"}
+    fut_ganado = collections.defaultdict(float)
+    fut_perdido = collections.defaultdict(float)
+    spot_ganado = collections.defaultdict(float)
+    spot_perdido = collections.defaultdict(float)
     sin_coste = []
     rentas_year = collections.defaultdict(float)
     cash_acc = collections.defaultdict(float)
@@ -187,8 +193,10 @@ def build(fx_now=None):
                     realizado_year[year] += g
                     if g >= 0:
                         ganado_year[year] += g
+                        (fut_ganado if acc in FUTUROS else spot_ganado)[year] += g
                     else:
                         perdido_year[year] += g
+                        (fut_perdido if acc in FUTUROS else spot_perdido)[year] += g
                 cuentas[sym][acc] -= q
             elif t == "TRANSFER_IN":
                 if a["id"] not in internos:
@@ -215,6 +223,14 @@ def build(fx_now=None):
             # rentas: van aparte del resultado de ventas, no se mezclan
             rentas_year[year] += amt_eur or 0.0
 
+        # resultado de futuros: en esas cuentas los apuntes son ajustes (INTEREST/CREDIT = ganado,
+        # FEE/TAX = perdido); no hay compras/ventas con lotes
+        if acc in FUTUROS:
+            if t in ("INTEREST", "CREDIT") and amt_eur:
+                fut_ganado[year] += amt_eur
+            elif t in ("FEE", "TAX") and amt_eur:
+                fut_perdido[year] -= amt_eur
+
         movs.append({
             "date": a["date"], "type": t, "symbol": sym, "account": acc,
             "qty": q, "price": a["unitPrice"], "amount_eur": round(amt_eur, 2) if amt_eur is not None else None,
@@ -232,6 +248,8 @@ def build(fx_now=None):
     movs.sort(key=lambda m: m["date"] or "", reverse=True)
     return {"positions": pos, "realized": dict(realizado), "realized_year": dict(realizado_year),
             "ganado_year": dict(ganado_year), "perdido_year": dict(perdido_year),
+            "fut_ganado": dict(fut_ganado), "fut_perdido": dict(fut_perdido),
+            "spot_ganado": dict(spot_ganado), "spot_perdido": dict(spot_perdido),
             "movs": movs, "fx_now": fx_now, "accounts": L.get("accounts", {}),
             "sin_coste": sin_coste, "rentas_year": dict(rentas_year),
             "cash_derived": dict(cash_acc)}

@@ -502,7 +502,6 @@ function renderCartera() {
             ${z.state === 'hecho' ? 'hecho' : (z.band === null ? 'sin zonas' : z.inside ? 'en zona' : (z.price ? '+' + e(z.dist_pct, 1) + '%' : 'sin precio'))} · ${eu(z.amount)}</span></div>`).join('')}
       </div>`;
     }).join('')}
-    ${bloqueFiscal()}
     ${bloqueSimulador()}
     ${bloqueCaja()}`;
   if (document.getElementById('sim_imp')) simula();
@@ -547,19 +546,26 @@ async function desconectar() {
 function bloqueFiscal() {
   const f = D.fiscal || {};
   const cuota = f.cuota || 0;
+  const sp = f.spot || {ganado: 0, perdido: 0, neto: 0};
+  const fu = f.futuros || {ganado: 0, perdido: 0, neto: 0};
   const eur2 = v => (v > 0 ? '+' : '') + eu(v);
   const linea = (etq, val, bold) => `<div class="row" style="padding:4px 0${bold ? ';border-top:1px solid #2A2735;margin-top:4px;padding-top:8px' : ''}">
       <span class="muted" style="${bold ? 'color:#F2F0F7;font-weight:600' : ''}">${etq}</span>
       <b style="margin-left:auto;font-size:${bold ? '14px' : '13px'}" class="${val > 0 ? 'green' : val < 0 ? 'red' : ''}">${eur2(val)}</b></div>`;
+  const total = f.total != null ? f.total : ((f.realized || 0) + (f.rents || 0));
   return `<h2 class="t" style="margin-top:22px">Fiscal ${f.year}</h2>
     <div class="card" style="padding:14px 16px">
-      <div class="lbl" style="color:#6F6A80;margin-bottom:4px">VENTAS</div>
-      ${linea('Ganancias en ventas', f.ventas_pos || 0)}
-      ${linea('Pérdidas en ventas', f.ventas_neg || 0)}
-      ${linea('Resultado de ventas', f.realized || 0, true)}
-      <div class="lbl" style="color:#6F6A80;margin:12px 0 4px">DIVIDENDOS Y RENTAS</div>
+      <div class="lbl" style="color:#6F6A80;margin-bottom:4px">SPOT · acciones, ETF y cripto</div>
+      ${linea('Ganancias en ventas', sp.ganado || 0)}
+      ${linea('Pérdidas en ventas', sp.perdido || 0)}
+      ${linea('Resultado spot', sp.neto || 0, true)}
+      <div class="lbl" style="color:#6F6A80;margin:14px 0 4px">FUTUROS · Bitunix y Quantfury</div>
+      ${linea('Ganancias', fu.ganado || 0)}
+      ${linea('Pérdidas', fu.perdido || 0)}
+      ${linea('Resultado futuros', fu.neto || 0, true)}
+      <div class="lbl" style="color:#6F6A80;margin:14px 0 4px">DIVIDENDOS Y RENTAS</div>
       ${linea('Cobrados en el año', f.rents || 0)}
-      ${linea('Resultado total', f.total != null ? f.total : ((f.realized || 0) + (f.rents || 0)), true)}
+      ${linea('RESULTADO TOTAL', total, true)}
       <div class="row" style="padding:8px 0 3px;border-top:1px solid #252230;margin-top:8px">
         <span class="muted">Cuota estimada IRPF</span><b style="margin-left:auto">${eu(cuota)}</b></div>
       ${cuota > 0 ? `<div class="sub muted" style="font-size:10.5px">Escala del ahorro (19/21/23/27/28 %) sin restar retenciones ya practicadas. Estimación, no asesoría fiscal.</div>` : ''}
@@ -633,9 +639,10 @@ function renderPatrimonio() {
     <div class="dos" style="margin-top:0">
       <div><span>Invertido</span><b>${eu(tot.value_eur)}</b></div>
       <div><span>Coste</span><b>${eu(tot.cost_eur)}</b></div>
-      <div><span>Realizado</span><b class="${cls(D.fiscal.realized)}">${eu(D.fiscal.realized)}</b></div>
+      <div><span>Realizado</span><b class="${cls(D.fiscal.total != null ? D.fiscal.total : D.fiscal.realized)}">${eu(D.fiscal.total != null ? D.fiscal.total : D.fiscal.realized)}</b></div>
       <div><span>Dividendos/año</span><b>${eu(D.dividends.annual_eur)}</b></div>
     </div>
+    ${bloqueFiscal()}
    </div>
    <div class="col">
     <div class="card">
@@ -1116,8 +1123,9 @@ function render() {
   renderHoy(); renderCartera(); renderPatrimonio(); renderPos(); renderAgenda(); renderMercado(); renderMovs();
   const f = D.fiscal;
   const chip = document.getElementById('fiscal');
-  chip.textContent = window.innerWidth < 480 ? `Fiscal · ${eu(f.realized)}` : `Fiscal ${f.year} · ${eu(f.realized)}`;
-  chip.className = 'chip ' + (f.realized > 0 ? 'pos' : f.realized < 0 ? 'neg' : '');
+  const fTot = f.total != null ? f.total : f.realized;
+  chip.textContent = window.innerWidth < 480 ? `Fiscal · ${eu(fTot)}` : `Fiscal ${f.year} · ${eu(fTot)}`;
+  chip.className = 'chip ' + (fTot > 0 ? 'pos' : fTot < 0 ? 'neg' : '');
   const when = new Date(D.ts * 1000).toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'});
   let px = '—';
   if (D.price_ts) {

@@ -7,7 +7,7 @@ services:
       APP_PORT: 5099
 
   server:
-    image: ghcr.io/dragolex01/cartera:1.10.1
+    image: ghcr.io/dragolex01/cartera:1.11.1
     restart: on-failure
     stop_grace_period: 1m
     environment:

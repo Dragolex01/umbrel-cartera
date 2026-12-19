@@ -594,7 +594,9 @@ def build_payload():
     year = time.strftime("%Y")
     realized = port["realized_year"]
     rents = port["rentas_year"]
-    base_ahorro = realized.get(year, 0.0) + rents.get(year, 0.0)
+    base_ahorro = (port.get("spot_ganado", {}).get(year, 0.0) + port.get("spot_perdido", {}).get(year, 0.0)
+                   + port.get("fut_ganado", {}).get(year, 0.0) + port.get("fut_perdido", {}).get(year, 0.0)
+                   + rents.get(year, 0.0))
 
     # dividendos de las posiciones de acciones
     divs = dividends([r["symbol"] for r in rows if r["type"] != "crypto"])
@@ -679,13 +681,25 @@ def build_payload():
         "history": save_snapshot(net, total, cash_eur, total_cost),
         "fiscal": {"year": year, "realized": round(realized.get(year, 0), 2),
                    "rents": round(rents.get(year, 0), 2),
-                   "ventas_pos": round(port.get("ganado_year", {}).get(year, 0), 2),
-                   "ventas_neg": round(port.get("perdido_year", {}).get(year, 0), 2),
-                   "total": round(realized.get(year, 0) + rents.get(year, 0), 2),
+                   "ventas_pos": round(port.get("spot_ganado", {}).get(year, 0), 2),
+                   "ventas_neg": round(port.get("spot_perdido", {}).get(year, 0), 2),
+                   "spot": {"ganado": round(port.get("spot_ganado", {}).get(year, 0), 2),
+                             "perdido": round(port.get("spot_perdido", {}).get(year, 0), 2),
+                             "neto": round(port.get("spot_ganado", {}).get(year, 0)
+                                           + port.get("spot_perdido", {}).get(year, 0), 2)},
+                   "futuros": {"ganado": round(port.get("fut_ganado", {}).get(year, 0), 2),
+                               "perdido": round(port.get("fut_perdido", {}).get(year, 0), 2),
+                               "neto": round(port.get("fut_ganado", {}).get(year, 0)
+                                             + port.get("fut_perdido", {}).get(year, 0), 2)},
+                   "total": round(port.get("spot_ganado", {}).get(year, 0)
+                                  + port.get("spot_perdido", {}).get(year, 0)
+                                  + port.get("fut_ganado", {}).get(year, 0)
+                                  + port.get("fut_perdido", {}).get(year, 0)
+                                  + rents.get(year, 0), 2),
                    "prev": {k: round(v, 2) for k, v in realized.items() if k != year},
                    "base": round(base_ahorro, 2),
                    "cuota": round(cuota_ahorro(base_ahorro), 2),
-                   "perdidas": {"importe": round(max(0.0, -realized.get(year, 0.0)), 2),
+                   "perdidas": {"importe": round(max(0.0, -base_ahorro), 2),
                                 "caduca": str(int(year) + 4)},
                    "sin_coste": port["sin_coste"]},
     }
