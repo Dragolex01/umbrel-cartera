@@ -39,12 +39,15 @@ def _get(url, timeout=12):
 
 
 def yahoo_quote(symbol):
+    """(precio, divisa, hora, cierre anterior)"""
     try:
         d = _get(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5d&interval=1d")
         meta = d["chart"]["result"][0]["meta"]
-        return meta.get("regularMarketPrice"), meta.get("currency"), meta.get("regularMarketTime")
+        prev = meta.get("chartPreviousClose") or meta.get("previousClose")
+        return (meta.get("regularMarketPrice"), meta.get("currency"),
+                meta.get("regularMarketTime"), prev)
     except Exception:
-        return None, None, None
+        return None, None, None, None
 
 
 def crypto_quotes(symbols):
@@ -52,10 +55,12 @@ def crypto_quotes(symbols):
     if not ids:
         return {}
     try:
-        d = _get("https://api.coingecko.com/api/v3/simple/price?ids=" + ",".join(ids) + "&vs_currencies=eur,usd")
+        d = _get("https://api.coingecko.com/api/v3/simple/price?ids=" + ",".join(ids) +
+                 "&vs_currencies=eur,usd&include_24hr_change=true")
     except Exception:
         return {}
-    return {s: {"eur": d[COINGECKO[s]]["eur"], "usd": d[COINGECKO[s]]["usd"]}
+    return {s: {"eur": d[COINGECKO[s]]["eur"], "usd": d[COINGECKO[s]]["usd"],
+                "chg": d[COINGECKO[s]].get("eur_24h_change")}
             for s in symbols if s in COINGECKO and COINGECKO[s] in d}
 
 
@@ -407,7 +412,7 @@ def build_payload():
     manual = load_json("manual_prices.json", {}) or {}
 
     syms = set(port["positions"]) | {z["symbol"] for z in plan["zones"]}
-    fx, _, _ = yahoo_quote("EURUSD=X")
+    fx, _, _, _ = yahoo_quote("EURUSD=X")
     fx = fx or 1.08
 
     crypto = crypto_quotes({s for s in syms if s in COINGECKO})
@@ -418,9 +423,11 @@ def build_payload():
     prices, price_ts = {}, None
     for s in syms:
         if s in crypto:
-            prices[s] = (crypto[s]["eur"], "EUR", None)
+            ch = crypto[s].get("chg")
+            prev = crypto[s]["eur"] / (1 + ch / 100) if ch is not None else None
+            prices[s] = (crypto[s]["eur"], "EUR", None, prev)
         elif s in manual:
-            prices[s] = (manual[s], "EUR", None)
+            prices[s] = (manual[s], "EUR", None, None)
         elif s in q and q[s][0]:
             prices[s] = q[s]
             price_ts = max(price_ts or 0, q[s][2] or 0)
@@ -428,7 +435,7 @@ def build_payload():
     rows = []
     for sym, p in port["positions"].items():
         m = meta.get(sym, {})
-        px, ccy, _ = prices.get(sym, (None, m.get("quote_ccy", "EUR"), None))
+        px, ccy, _, prev = prices.get(sym, (None, m.get("quote_ccy", "EUR"), None, None))
         value = px * p["qty"] / (fx if ccy == "USD" else 1) if px else None
         cost = p["cost_eur"]
         pnl = value - cost if value is not None else None
@@ -440,6 +447,8 @@ def build_payload():
             "cost_eur": round(cost, 2),
             "pnl_eur": round(pnl, 2) if pnl is not None else None,
             "pnl_pct": round(pnl / cost * 100, 2) if pnl else None,
+            "day_eur": round((px - prev) * p["qty"] / (fx if ccy == "USD" else 1), 2) if (px and prev) else None,
+            "day_pct": round((px / prev - 1) * 100, 2) if (px and prev) else None,
             "accounts": p["accounts"],
             "account": max(p["accounts"], key=p["accounts"].get) if p["accounts"] else "",
         })
@@ -520,9 +529,24 @@ def build_payload():
     sectors.sort(key=lambda s: -s["goal"])
 
     # fiscal
+    def cuota_ahorro(base):
+        """Cuota estimada de la base del ahorro (tramos 19/21/23/27/28 %); no resta retenciones ya pagadas."""
+        if base <= 0:
+            return 0.0
+        tramos = [(6000, .19), (50000, .21), (200000, .23), (300000, .27), (float("inf"), .28)]
+        c, prev = 0.0, 0.0
+        for lim, t in tramos:
+            if base > prev:
+                c += (min(base, lim) - prev) * t
+                prev = lim
+            else:
+                break
+        return c
+
     year = time.strftime("%Y")
     realized = port["realized_year"]
     rents = port["rentas_year"]
+    base_ahorro = realized.get(year, 0.0) + rents.get(year, 0.0)
 
     # dividendos de las posiciones de acciones
     divs = dividends([r["symbol"] for r in rows if r["type"] != "crypto"])
@@ -587,6 +611,8 @@ def build_payload():
         "dividends": {"rows": div_rows, "annual_eur": round(div_total, 2)},
         "calendar": _cal["next"], "calendar_past": _cal["past"],
         "series": load_series(420, net, total, cash_eur),
+        "day": {"eur": round(sum(r.get("day_eur") or 0 for r in rows), 2),
+                "pct": round(sum(r.get("day_eur") or 0 for r in rows) / (net - sum(r.get("day_eur") or 0 for r in rows)) * 100, 2) if net else 0},
         "detail": detail,
         "fng": fear_greed(),
         "econ": econ_calendar(),
@@ -594,6 +620,10 @@ def build_payload():
         "fiscal": {"year": year, "realized": round(realized.get(year, 0), 2),
                    "rents": round(rents.get(year, 0), 2),
                    "prev": {k: round(v, 2) for k, v in realized.items() if k != year},
+                   "base": round(base_ahorro, 2),
+                   "cuota": round(cuota_ahorro(base_ahorro), 2),
+                   "perdidas": {"importe": round(max(0.0, -realized.get(year, 0.0)), 2),
+                                "caduca": str(int(year) + 4)},
                    "sin_coste": port["sin_coste"]},
     }
 

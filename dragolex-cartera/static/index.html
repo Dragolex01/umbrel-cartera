@@ -361,6 +361,7 @@ function renderHoy() {
     <div class="lbl">PATRIMONIO NETO</div>
     <div class="big">${eu(t.net_eur)}</div>
     <div class="sub ${cls(t.pnl_eur)}">${pc(t.pnl_pct, 1)} · ${eu(t.pnl_eur)} latente</div>
+    ${D.day && D.day.eur ? `<div class="sub ${cls(D.day.eur)}" style="font-size:11.5px">hoy ${D.day.eur > 0 ? '+' : ''}${eu(D.day.eur)} (${D.day.pct > 0 ? '+' : ''}${e(D.day.pct, 2)} %)</div>` : ''}
     <div class="stack"><div style="width:${inv}%;background:#22c55e"></div><div style="width:${liq}%;background:#7C4DFF"></div></div>
     <div class="dos">
       <div><span class="dot" style="background:#22c55e"></span>Invertido<b>${eu(t.value_eur)}</b><i>${e(inv, 1)}%</i></div>
@@ -417,7 +418,65 @@ function renderCartera() {
           <span class="${z.state === 'hecho' ? 'muted' : z.inside ? 'green' : 'amber'}">
             ${z.state === 'hecho' ? 'hecho' : (z.band === null ? 'sin zonas' : z.inside ? 'en zona' : (z.price ? '+' + e(z.dist_pct, 1) + '%' : 'sin precio'))} · ${eu(z.amount)}</span></div>`).join('')}
       </div>`;
-    }).join('')}`;
+    }).join('')}
+    ${bloqueFiscal()}
+    ${bloqueSimulador()}`;
+  if (document.getElementById('sim_imp')) simula();
+}
+
+function bloqueFiscal() {
+  const f = D.fiscal || {};
+  const cuota = f.cuota || 0;
+  return `<h2 class="t" style="margin-top:22px">Fiscal ${f.year}</h2>
+    <div class="card" style="padding:14px 16px">
+      <div class="row" style="padding:3px 0"><span class="muted">Realizado en el año</span>
+        <b style="margin-left:auto" class="${cls(f.realized)}">${eu(f.realized)}</b></div>
+      <div class="row" style="padding:3px 0"><span class="muted">Dividendos y rentas</span>
+        <b style="margin-left:auto">${eu(f.rents)}</b></div>
+      <div class="row" style="padding:3px 0;border-top:1px solid #252230;margin-top:4px"><span class="muted">Base del ahorro</span>
+        <b style="margin-left:auto">${eu(f.base)}</b></div>
+      <div class="row" style="padding:3px 0"><span class="muted">Cuota estimada IRPF</span>
+        <b style="margin-left:auto">${eu(cuota)}</b></div>
+      ${cuota > 0 ? `<div class="sub muted" style="font-size:10.5px;margin-top:6px">Escala del ahorro sin restar retenciones ya practicadas. Estimación, no asesoría fiscal.</div>` : ''}
+      ${f.perdidas && f.perdidas.importe > 0 ? `<div class="row" style="padding:3px 0;border-top:1px solid #252230;margin-top:6px">
+        <span class="muted">Pérdidas a compensar</span><b style="margin-left:auto" class="red">${eu(f.perdidas.importe)}</b></div>
+        <div class="sub muted" style="font-size:10.5px">Compensan primero las ganancias de ${f.year} y, lo que sobre, en los 4 años siguientes (último: ${f.perdidas.caduca}).</div>` : ''}
+    </div>`;
+}
+
+function bloqueSimulador() {
+  const zs = (D.plan.zones || []).filter(z => z.state !== 'apartada' && z.price);
+  const vistos = new Set(); const ops = [];
+  zs.forEach(z => { if (!vistos.has(z.symbol)) { vistos.add(z.symbol); ops.push(z); } });
+  return `<h2 class="t" style="margin-top:22px">Simulador de compra</h2>
+    <div class="card" style="padding:14px 16px">
+      <div class="row" style="gap:8px">
+        <input id="sim_imp" type="number" inputmode="decimal" min="0" step="50" value="500" oninput="simula()"
+          style="width:96px;background:#121118;border:1px solid #2A2735;border-radius:8px;color:#F2F0F7;padding:7px 9px;font-size:13px">
+        <span class="muted" style="font-size:12px">€ en</span>
+        <select id="sim_sym" onchange="simula()" style="flex:1;min-width:0;background:#121118;border:1px solid #2A2735;border-radius:8px;color:#F2F0F7;padding:7px 9px;font-size:13px">
+          ${ops.map(z => `<option value="${z.symbol}">${z.symbol}${z.sector ? ' · ' + z.sector : ''}</option>`).join('')}
+        </select>
+      </div>
+      <div id="sim_out" class="sub" style="font-size:12px;margin-top:10px"></div>
+    </div>`;
+}
+
+function simula() {
+  const imp = parseFloat(document.getElementById('sim_imp').value) || 0;
+  const sym = document.getElementById('sim_sym').value;
+  const z = (D.plan.zones || []).find(x => x.symbol === sym);
+  const out = document.getElementById('sim_out');
+  if (!z || !z.price) { out.textContent = 'Sin precio para ese activo'; return; }
+  const acc = imp / z.price;
+  const caja = D.totals.cash_eur - imp;
+  const net = D.totals.net_eur;
+  const sec = (D.plan.sectors || []).find(s => s.sector === z.sector);
+  let txt = `≈ ${e(acc, acc < 1 ? 6 : 2)} ${sym} a ${e(z.price, 2)} · caja quedaría en ${eu(caja)}`;
+  if (caja < 0) txt += ' ⚠️ no hay caja suficiente';
+  if (sec && sec.goal) txt += ` · ${sec.sector}: ${e(sec.real / net * 100, 1)}% → ${e((sec.real + imp) / net * 100, 1)}% (objetivo ${e(sec.goal / net * 100, 1)}%)`;
+  if (z.band && z.band.length === 2) txt += ` · zona ${e(z.band[0], 2)}–${e(z.band[1], 2)}${z.inside ? ' (en zona)' : ''}`;
+  out.textContent = txt;
 }
 
 function renderPatrimonio() {
