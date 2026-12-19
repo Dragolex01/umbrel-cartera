@@ -547,20 +547,25 @@ async function desconectar() {
 function bloqueFiscal() {
   const f = D.fiscal || {};
   const cuota = f.cuota || 0;
+  const eur2 = v => (v > 0 ? '+' : '') + eu(v);
+  const linea = (etq, val, bold) => `<div class="row" style="padding:4px 0${bold ? ';border-top:1px solid #2A2735;margin-top:4px;padding-top:8px' : ''}">
+      <span class="muted" style="${bold ? 'color:#F2F0F7;font-weight:600' : ''}">${etq}</span>
+      <b style="margin-left:auto;font-size:${bold ? '14px' : '13px'}" class="${val > 0 ? 'green' : val < 0 ? 'red' : ''}">${eur2(val)}</b></div>`;
   return `<h2 class="t" style="margin-top:22px">Fiscal ${f.year}</h2>
     <div class="card" style="padding:14px 16px">
-      <div class="row" style="padding:3px 0"><span class="muted">Realizado en el año</span>
-        <b style="margin-left:auto" class="${cls(f.realized)}">${eu(f.realized)}</b></div>
-      <div class="row" style="padding:3px 0"><span class="muted">Dividendos y rentas</span>
-        <b style="margin-left:auto">${eu(f.rents)}</b></div>
-      <div class="row" style="padding:3px 0;border-top:1px solid #252230;margin-top:4px"><span class="muted">Base del ahorro</span>
-        <b style="margin-left:auto">${eu(f.base)}</b></div>
-      <div class="row" style="padding:3px 0"><span class="muted">Cuota estimada IRPF</span>
-        <b style="margin-left:auto">${eu(cuota)}</b></div>
-      ${cuota > 0 ? `<div class="sub muted" style="font-size:10.5px;margin-top:6px">Escala del ahorro sin restar retenciones ya practicadas. Estimación, no asesoría fiscal.</div>` : ''}
-      ${f.perdidas && f.perdidas.importe > 0 ? `<div class="row" style="padding:3px 0;border-top:1px solid #252230;margin-top:6px">
+      <div class="lbl" style="color:#6F6A80;margin-bottom:4px">VENTAS</div>
+      ${linea('Ganancias en ventas', f.ventas_pos || 0)}
+      ${linea('Pérdidas en ventas', f.ventas_neg || 0)}
+      ${linea('Resultado de ventas', f.realized || 0, true)}
+      <div class="lbl" style="color:#6F6A80;margin:12px 0 4px">DIVIDENDOS Y RENTAS</div>
+      ${linea('Cobrados en el año', f.rents || 0)}
+      ${linea('Resultado total', f.total != null ? f.total : ((f.realized || 0) + (f.rents || 0)), true)}
+      <div class="row" style="padding:8px 0 3px;border-top:1px solid #252230;margin-top:8px">
+        <span class="muted">Cuota estimada IRPF</span><b style="margin-left:auto">${eu(cuota)}</b></div>
+      ${cuota > 0 ? `<div class="sub muted" style="font-size:10.5px">Escala del ahorro (19/21/23/27/28 %) sin restar retenciones ya practicadas. Estimación, no asesoría fiscal.</div>` : ''}
+      ${f.perdidas && f.perdidas.importe > 0 ? `<div class="row" style="padding:6px 0 0;border-top:1px solid #252230;margin-top:8px">
         <span class="muted">Pérdidas a compensar</span><b style="margin-left:auto" class="red">${eu(f.perdidas.importe)}</b></div>
-        <div class="sub muted" style="font-size:10.5px">Compensan primero las ganancias de ${f.year} y, lo que sobre, en los 4 años siguientes (último: ${f.perdidas.caduca}).</div>` : ''}
+        <div class="sub muted" style="font-size:10.5px">Se compensan con las ganancias de ${f.year} y, lo que sobre, en los 4 años siguientes (último: ${f.perdidas.caduca}).</div>` : ''}
     </div>`;
 }
 

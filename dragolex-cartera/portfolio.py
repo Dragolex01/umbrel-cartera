@@ -140,6 +140,8 @@ def build(fx_now=None):
     cuentas = collections.defaultdict(lambda: collections.defaultdict(float))  # sym -> {cuenta: qty}
     realizado = collections.defaultdict(float)
     realizado_year = collections.defaultdict(float)
+    ganado_year = collections.defaultdict(float)   # solo ventas en positivo
+    perdido_year = collections.defaultdict(float)  # solo ventas en negativo
     sin_coste = []
     rentas_year = collections.defaultdict(float)
     cash_acc = collections.defaultdict(float)
@@ -180,8 +182,13 @@ def build(fx_now=None):
                                       "neto_eur": round(neto, 2), "faltan": round(resta, 8),
                                       "account": acc})
                 else:
-                    realizado[sym] += neto - coste_vendido
-                    realizado_year[year] += neto - coste_vendido
+                    g = neto - coste_vendido
+                    realizado[sym] += g
+                    realizado_year[year] += g
+                    if g >= 0:
+                        ganado_year[year] += g
+                    else:
+                        perdido_year[year] += g
                 cuentas[sym][acc] -= q
             elif t == "TRANSFER_IN":
                 if a["id"] not in internos:
@@ -224,6 +231,7 @@ def build(fx_now=None):
 
     movs.sort(key=lambda m: m["date"] or "", reverse=True)
     return {"positions": pos, "realized": dict(realizado), "realized_year": dict(realizado_year),
+            "ganado_year": dict(ganado_year), "perdido_year": dict(perdido_year),
             "movs": movs, "fx_now": fx_now, "accounts": L.get("accounts", {}),
             "sin_coste": sin_coste, "rentas_year": dict(rentas_year),
             "cash_derived": dict(cash_acc)}
