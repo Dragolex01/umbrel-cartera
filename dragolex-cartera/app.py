@@ -741,7 +741,36 @@ async def api_setup(req: dict):
     return {"ok": True, "activities": n}
 
 
-@app.post("/api/reimport")
+SIGNO_CASH = {"BUY": -1, "SELL": 1, "DEPOSIT": 1, "WITHDRAWAL": -1, "FEE": -1,
+              "DIVIDEND": 1, "INTEREST": 1, "CREDIT": 1, "TAX": -1,
+              "TRANSFER_IN": 1, "TRANSFER_OUT": -1}
+
+
+def adjust_cash(account, tipo, amount_eur, mult=1):
+    """Suma (o revierte) un apunte al saldo de la cuenta en cash.json."""
+    doc = load_json("cash.json", {}) or {}
+    accs = doc.get("accounts") or []
+    if not accs:
+        return False
+    signo = SIGNO_CASH.get(tipo)
+    if signo is None:
+        return False
+    delta = signo * float(amount_eur or 0.0) * mult
+    for c in accs:
+        nombre = PF.ALIAS_CUENTA.get(c.get("account"), c.get("account"))
+        if c.get("account") == account or nombre == account:
+            c["eur"] = round((c.get("eur") or 0.0) + delta, 2)
+            if (c.get("ccy") or "EUR") == "EUR":
+                c["amount"] = round(c["eur"], 2)
+    doc["accounts"] = accs
+    try:
+        with open(os.path.join(DATA, "cash.json"), "w") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+    except Exception:
+        return False
+    return True
+
+
 def save_sync(ok, n=0, error=""):
     """Deja constancia de la última sincronización con Wealthfolio (para verlo en la app)."""
     try:
@@ -752,6 +781,7 @@ def save_sync(ok, n=0, error=""):
         pass
 
 
+@app.post("/api/reimport")
 def api_reimport():
     """Reimporta el histórico con las credenciales ya guardadas en data/source.json."""
     src = load_json("source.json", {}) or {}
@@ -828,15 +858,81 @@ async def api_activity(req: dict):
            "currency": ccy, "account": cuenta, "notes": (req.get("notes") or "").strip() or None}
     ensure_ledger()
     saved = PF.add_manual(act)
+    try:
+        amt_eur = amount
+        if ccy != "EUR":
+            f, _, _, _ = yahoo_quote("EURUSD=X")
+            amt_eur = amount / (f or 1.08)
+        adjust_cash(cuenta, t, amt_eur)
+    except Exception:
+        pass
     _cache.update(ts=0, payload=None)
     return {"ok": True, "activity": saved}
 
 
 @app.delete("/api/activity/{act_id}")
 def api_activity_del(act_id: str):
+    prev = None
+    try:
+        for a in (load_json("manual.json", {}) or {}).get("activities", []):
+            if a.get("id") == act_id:
+                prev = a
+                break
+    except Exception:
+        pass
     ok = PF.del_manual(act_id)
+    if ok and prev:
+        try:
+            amt = float(prev.get("amount") or 0)
+            if (prev.get("currency") or "EUR").upper() != "EUR":
+                f, _, _, _ = yahoo_quote("EURUSD=X")
+                amt = amt / (f or 1.08)
+            adjust_cash(prev.get("account") or "", prev.get("type") or "", amt, mult=-1)
+        except Exception:
+            pass
     _cache.update(ts=0, payload=None)
     return {"ok": ok}
+
+
+@app.post("/api/cash")
+async def api_cash(req: dict):
+    accs = req.get("accounts") or []
+    if not isinstance(accs, list) or not accs:
+        return JSONResponse({"ok": False, "error": "sin cuentas"}, status_code=400)
+    f, _, _, _ = yahoo_quote("EURUSD=X")
+    f = f or 1.08
+    out = []
+    for a in accs:
+        try:
+            name = (a.get("account") or "").strip()
+            amt = float(a.get("amount"))
+        except Exception:
+            continue
+        if not name:
+            continue
+        ccy = (a.get("ccy") or "EUR").upper()
+        out.append({"account": name, "ccy": ccy, "amount": round(amt, 2),
+                    "eur": round(amt if ccy == "EUR" else amt / f, 2)})
+    if not out:
+        return JSONResponse({"ok": False, "error": "nada que guardar"}, status_code=400)
+    with open(os.path.join(DATA, "cash.json"), "w") as fh:
+        json.dump({"accounts": out, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}, fh,
+                  ensure_ascii=False, indent=1)
+    _cache.update(ts=0, payload=None)
+    return {"ok": True, "accounts": len(out)}
+
+
+@app.post("/api/disconnect")
+async def api_disconnect():
+    """Desconecta la importación de Wealthfolio (modo autónomo)."""
+    p = os.path.join(DATA, "source.json")
+    try:
+        if os.path.exists(p):
+            os.remove(p)
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)[:200]}, status_code=500)
+    _cache.update(ts=0, payload=None)
+    return {"ok": True}
 
 
 @app.post("/api/config")

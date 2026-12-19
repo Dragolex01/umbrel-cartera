@@ -477,7 +477,8 @@ function renderCartera() {
         <div class="big" style="font-size:22px">Sin plan todavía</div>
         <div class="sub muted">Cuando tengas un plan (objetivo, sectores y zonas de precio) aquí verás
           cuánto te falta en cada sector y qué toca comprar.</div>
-      </div>`;
+      </div>
+      ${bloqueCaja()}`;
     return;
   }
   const goal = D.plan.goal;
@@ -502,8 +503,45 @@ function renderCartera() {
       </div>`;
     }).join('')}
     ${bloqueFiscal()}
-    ${bloqueSimulador()}`;
+    ${bloqueSimulador()}
+    ${bloqueCaja()}`;
   if (document.getElementById('sim_imp')) simula();
+}
+
+function bloqueCaja() {
+  const cs = D.cash || [];
+  return `<h2 class="t" style="margin-top:22px">Liquidez por cuenta</h2>
+    <div class="card" style="padding:14px 16px">
+      <div class="sub muted" style="font-size:10.5px;margin-bottom:8px">Edita el saldo cuando quieras: los apuntes nuevos que metas con ＋ lo ajustan solos.</div>
+      ${cs.map(c => `<div class="row" style="padding:5px 0">
+        <span style="flex:1;font-size:12.5px">${c.account}</span>
+        <input class="caja" data-acc="${c.account}" data-ccy="${c.ccy}" value="${c.amount}"
+          style="width:110px;text-align:right;background:#121118;border:1px solid #2A2735;border-radius:8px;color:#F2F0F7;padding:6px 8px;font-size:12px">
+        <span class="muted" style="width:34px;font-size:10.5px;text-align:right">${c.ccy}</span></div>`).join('')}
+      <div class="btn" style="margin-top:8px" onclick="guardarCaja()">Guardar saldos</div>
+      <div class="sub muted" id="cajamsg" style="font-size:11px;margin-top:6px"></div>
+      ${D.can_sync ? `<div class="sub muted" style="font-size:10.5px;margin-top:8px">Conectado a Wealthfolio: la liquidez se refresca sola cada 6 h.
+        <span style="color:#7C4DFF;cursor:pointer" onclick="desconectar()">Desconectar</span></div>`
+        : `<div class="sub muted" style="font-size:10.5px;margin-top:8px">Modo autónomo: sin conexión con Wealthfolio.</div>`}
+    </div>`;
+}
+
+async function guardarCaja() {
+  const accs = [...document.querySelectorAll('#v-cartera .caja')].map(i => ({
+    account: i.dataset.acc, ccy: i.dataset.ccy,
+    amount: parseFloat(String(i.value).replace(',', '.')) || 0
+  }));
+  const r = await fetch('/api/cash', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({accounts: accs})});
+  const j = await r.json();
+  const m = document.getElementById('cajamsg');
+  if (j.ok) { m.textContent = 'Guardado.'; load(1); } else { m.textContent = 'Error: ' + (j.error || ''); }
+}
+
+async function desconectar() {
+  if (!confirm('¿Desconectar Wealthfolio? Los apuntes y saldos se quedan como están; a partir de ahora todo se edita aquí.')) return;
+  await fetch('/api/disconnect', {method: 'POST'});
+  load(1);
 }
 
 function bloqueFiscal() {
