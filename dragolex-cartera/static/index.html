@@ -251,7 +251,7 @@ body.privacy .chip{filter:blur(16px)}
     <h3>Nuevo apunte</h3>
     <div class="tipos" id="tipos"></div>
     <div class="fld"><label>Fecha</label><input type="date" id="f_date"></div>
-    <div class="fld"><label>Cuenta</label><input id="f_acc" list="acc_list" placeholder="Trade Republic">
+    <div class="fld"><label>Cuenta</label><input id="f_acc" list="acc_list" placeholder="nombre de la cuenta">
       <datalist id="acc_list"></datalist></div>
     <div class="fld" id="f_sym_wrap"><label>Activo</label><input id="f_sym" list="sym_list" placeholder="NVDA">
       <datalist id="sym_list"></datalist></div>
@@ -562,7 +562,7 @@ function bloqueFiscal() {
       ${linea('Ganancias en ventas', sp.ganado || 0)}
       ${linea('Pérdidas en ventas', sp.perdido || 0)}
       ${linea('Resultado spot', sp.neto || 0, true)}
-      <div class="fgrp">Futuros · Bitunix y Quantfury</div>
+      <div class="fgrp">Futuros${(f.futuros_cuentas || []).length ? ' · ' + f.futuros_cuentas.join(' y ') : ''}</div>
       ${linea('Ganancias', fu.ganado || 0)}
       ${linea('Pérdidas', fu.perdido || 0)}
       ${linea('Resultado futuros', fu.neto || 0, true)}

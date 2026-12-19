@@ -24,6 +24,8 @@ def _config():
 _CFG = _config()
 COSTE_ENTRADA = {tuple(k.split("|")): v for k, v in (_CFG.get("coste_entrada") or {}).items()}
 ALIAS_CUENTA = _CFG.get("alias_cuenta") or {}
+# cuentas que se consideran futuros/derivados (configurable en data/config.json)
+FUTUROS = set(_CFG.get("cuentas_futuros") or [])
 
 
 def _get(url, timeout=20):
@@ -142,8 +144,7 @@ def build(fx_now=None):
     realizado_year = collections.defaultdict(float)
     ganado_year = collections.defaultdict(float)   # solo ventas en positivo
     perdido_year = collections.defaultdict(float)  # solo ventas en negativo
-    # desglose por producto: futuros (Bitunix, Quantfury) vs spot
-    FUTUROS = {"Bitunix", "Quantfury"}
+    # desglose por producto: futuros (cuentas de config.json) vs spot
     fut_ganado = collections.defaultdict(float)
     fut_perdido = collections.defaultdict(float)
     spot_ganado = collections.defaultdict(float)

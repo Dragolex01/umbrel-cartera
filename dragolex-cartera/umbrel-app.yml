@@ -2,7 +2,7 @@ manifestVersion: 1
 id: dragolex-cartera
 category: Finance
 name: Cartera
-version: "1.11.2"
+version: "1.11.3"
 tagline: Tu cartera y tu plan de compras, sin depender de nadie
 icon: https://raw.githubusercontent.com/Dragolex01/umbrel-cartera/main/dragolex-cartera/icon.svg
 description: >-
@@ -10,7 +10,7 @@ description: >-
   propio histórico de operaciones (FIFO con el tipo de cambio de cada compra),
   con precios de Yahoo y CoinGecko, plan de compras por zonas y resultado
   fiscal del año.
-developer: Alex
+developer: Dragolex01
 website: https://github.com/Dragolex01/umbrel-cartera
 repo: https://github.com/Dragolex01/umbrel-cartera
 support: https://github.com/Dragolex01/umbrel-cartera/issues
@@ -18,11 +18,13 @@ submitter: Alex
 submission: https://github.com/Dragolex01/umbrel-cartera
 gallery: []
 releaseNotes: >-
+  1.11.3: las cuentas consideradas de futuros salen de data/config.json (cuentas_futuros) en
+  vez de ir escritas en el codigo; sin datos personales en el repo.
   1.11.2: jerarquia del bloque fiscal: titulos de grupo (SPOT, FUTUROS, DIVIDENDOS) en
   blanco y negrita con separador; etiquetas de fila en gris.
   1.11.1: el bloque Fiscal pasa de Cartera a Patrimonio (y el total realizado usa el resultado total).
   1.11.0: fiscal separado por producto: spot (ganancias, perdidas, resultado), futuros
-  (Bitunix y Quantfury) y dividendos, con el resultado total que ahora incluye futuros.
+  y dividendos, con el resultado total que ahora incluye futuros.
   1.10.1: desglose fiscal: ganancias en ventas, perdidas en ventas, resultado de ventas,
   dividendos cobrados y resultado total.
   1.10.0: modo autonomo sin Wealthfolio: liquidez editable por cuenta en Cartera (los
