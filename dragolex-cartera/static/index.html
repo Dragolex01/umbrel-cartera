@@ -158,6 +158,9 @@ body.privacy .chip{filter:blur(16px)}
  background:#2A2247;border:1px solid #4B3A85;border-radius:10px;padding:10px;cursor:pointer}
 .chips{display:flex;gap:5px;flex-wrap:wrap}
 .upd{font-size:9.5px;color:#6F6A80;font-weight:400;letter-spacing:0;margin-left:6px;text-transform:none}
+.fgrp{color:#F2F0F7;font-weight:700;font-size:11px;letter-spacing:.9px;text-transform:uppercase;
+  margin:16px 0 2px;padding-bottom:5px;border-bottom:1px solid #2A2735}
+.filt{color:#9A95AC;font-size:12.5px}
 .tblh{font-size:9px;color:#6F6A80;letter-spacing:.6px;font-weight:600}
 .chip2{font-size:10px;font-weight:600;padding:6px 11px;border-radius:99px;border:1px solid #2A2735;
  background:#1A1822;color:#8fa0ba;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;
@@ -550,20 +553,20 @@ function bloqueFiscal() {
   const fu = f.futuros || {ganado: 0, perdido: 0, neto: 0};
   const eur2 = v => (v > 0 ? '+' : '') + eu(v);
   const linea = (etq, val, bold) => `<div class="row" style="padding:4px 0${bold ? ';border-top:1px solid #2A2735;margin-top:4px;padding-top:8px' : ''}">
-      <span class="muted" style="${bold ? 'color:#F2F0F7;font-weight:600' : ''}">${etq}</span>
+      <span class="${bold ? '' : 'filt'}" style="${bold ? 'color:#F2F0F7;font-weight:600' : ''}">${etq}</span>
       <b style="margin-left:auto;font-size:${bold ? '14px' : '13px'}" class="${val > 0 ? 'green' : val < 0 ? 'red' : ''}">${eur2(val)}</b></div>`;
   const total = f.total != null ? f.total : ((f.realized || 0) + (f.rents || 0));
   return `<h2 class="t" style="margin-top:22px">Fiscal ${f.year}</h2>
     <div class="card" style="padding:14px 16px">
-      <div class="lbl" style="color:#6F6A80;margin-bottom:4px">SPOT · acciones, ETF y cripto</div>
+      <div class="fgrp">Spot · acciones, ETF y cripto</div>
       ${linea('Ganancias en ventas', sp.ganado || 0)}
       ${linea('Pérdidas en ventas', sp.perdido || 0)}
       ${linea('Resultado spot', sp.neto || 0, true)}
-      <div class="lbl" style="color:#6F6A80;margin:14px 0 4px">FUTUROS · Bitunix y Quantfury</div>
+      <div class="fgrp">Futuros · Bitunix y Quantfury</div>
       ${linea('Ganancias', fu.ganado || 0)}
       ${linea('Pérdidas', fu.perdido || 0)}
       ${linea('Resultado futuros', fu.neto || 0, true)}
-      <div class="lbl" style="color:#6F6A80;margin:14px 0 4px">DIVIDENDOS Y RENTAS</div>
+      <div class="fgrp">Dividendos y rentas</div>
       ${linea('Cobrados en el año', f.rents || 0)}
       ${linea('RESULTADO TOTAL', total, true)}
       <div class="row" style="padding:8px 0 3px;border-top:1px solid #252230;margin-top:8px">
