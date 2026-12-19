@@ -157,6 +157,7 @@ body.privacy .chip{filter:blur(16px)}
 .btn{display:block;width:100%;margin-top:10px;text-align:center;font-size:11.5px;color:#7C4DFF;
  background:#2A2247;border:1px solid #4B3A85;border-radius:10px;padding:10px;cursor:pointer}
 .chips{display:flex;gap:5px;flex-wrap:wrap}
+.upd{font-size:9.5px;color:#6F6A80;font-weight:400;letter-spacing:0;margin-left:6px;text-transform:none}
 .tblh{font-size:9px;color:#6F6A80;letter-spacing:.6px;font-weight:600}
 .chip2{font-size:10px;font-weight:600;padding:6px 11px;border-radius:99px;border:1px solid #2A2735;
  background:#1A1822;color:#8fa0ba;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;
@@ -341,6 +342,26 @@ function spark(hist) {
       <b style="margin-left:auto;color:${col}">${dif >= 0 ? '+' : ''}${eu(dif)}</b></div></div>`;
 }
 
+function hace(ts) {
+  if (!ts) return '—';
+  const min = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
+  if (min < 1) return 'ahora';
+  if (min < 60) return `hace ${min} min`;
+  if (min < 60 * 24) return `hace ${Math.round(min / 60)} h`;
+  return `hace ${Math.round(min / 1440)} d`;
+}
+function upd(k) {
+  const u = (D && D.updated) || {};
+  const ts = u[k];
+  if (!ts) return '<span class="upd">act. —</span>';
+  const min = (Date.now() / 1000 - ts) / 60;
+  if (k === 'prices' && min > 720) {
+    const d = new Date(ts * 1000);
+    return `<span class="upd">último precio ${d.toLocaleDateString('es-ES', {day: '2-digit', month: '2-digit'})} ${d.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'})}</span>`;
+  }
+  return `<span class="upd">act. ${hace(ts)}</span>`;
+}
+
 function syncEstado() {
   const s = (D && D.sync) || {};
   if (!s.ts) return {txt: 'sin sincronizar todavía', col: '#f59e0b', s};
@@ -407,7 +428,7 @@ function renderHoy() {
     <h2 class="t">Alertas</h2>${alertas.join('')}
    </div>
    <div class="col">
-    <h2 class="t">Posiciones</h2>
+    <h2 class="t">Posiciones ${upd('prices')}</h2>
     ${D.positions.map(p => `<div class="card row">
       <div class="zsym">${p.symbol}<span class="zz">${p.account}</span></div>
       <div class="zmid"><span class="zpx">${eu(p.value_eur)}</span><span class="zband">${e(p.qty, 4)} × ${e(p.price, 2)} ${p.ccy}</span></div>
@@ -422,7 +443,7 @@ function renderHoy() {
         <span class="zband">${z.band ? e(z.band[0], 1) + '–' + e(z.band[1], 1) + ' $' : 'sin banda'}</span></div>
       <div class="zend">${z.inside ? '<span class="badge-on">EN ZONA</span>' : '<span class="dist">+' + e(z.dist_pct, 1) + '%</span>'}
         <span class="zamt">${eu(z.amount)}</span></div></div>`).join('')}
-    <h2 class="t">Dividendos · ${eu((D.dividends || {}).annual_eur || 0)}/año</h2>
+    <h2 class="t">Dividendos · ${eu((D.dividends || {}).annual_eur || 0)}/año ${upd('divs')}</h2>
     ${((D.dividends || {}).rows || []).map(d => `<div class="card row">
       <div class="zsym">${d.symbol}<span class="zz">${d.per_year}x/año</span></div>
       <div class="zmid"><span class="zpx">${e(d.per_share, 2)} ${d.ccy}</span>
@@ -526,7 +547,7 @@ function renderPatrimonio() {
   document.getElementById('v-patrimonio').innerHTML = `<div class="dash pg">
    <div class="col">
     <div class="card" style="padding:16px 18px 12px">
-      <div class="lbl">VALOR DE LA CARTERA</div>
+      <div class="lbl">VALOR DE LA CARTERA ${upd('prices')}</div>
       <div class="big" style="font-size:34px">${eu(net)}</div>
       <div class="sub ${cls(tot.pnl_eur)}" style="margin-bottom:6px">${e(tot.pnl_pct, 1)}% · ${eu(tot.pnl_eur)} latente</div>
       ${grafica()}
@@ -583,7 +604,7 @@ function renderPos() {
   const fil = [['todas', 'Todas'], ['win', 'Ganando'], ['lose', 'Perdiendo']]
     .map(([k, n]) => `<span class="chip2 ${posFiltro === k ? 'on' : ''}" onclick="setPosFiltro('${k}')">${n}</span>`).join('');
   document.getElementById('v-pos').innerHTML = `<div class="card" style="padding:14px 14px 6px">
-    <div class="row" style="margin-bottom:6px"><div class="lbl">POSICIONES</div>
+    <div class="row" style="margin-bottom:6px"><div class="lbl">POSICIONES ${upd('prices')}</div>
       <span class="muted" style="font-size:11px;margin-left:8px">${rows.length} de ${D.positions.length}</span></div>
     <div class="chips" style="margin-bottom:6px">${fil}</div>
     <div style="overflow-x:auto">
@@ -644,7 +665,7 @@ function renderMovs() {
       onclick="filtro.tipo='${t}';renderMovs()">${t === 'todos' ? 'Todo tipo' : (TIPOS[t] || [t])[0]}</span>`).join('')}</div>
     <input class="search" placeholder="Buscar activo, cuenta o nota…" value="${filtro.q}"
       oninput="filtro.q=this.value;renderMovs()">
-    <div class="filtrotot">${rows.length} movimientos${filtro.tipo === 'todos' ? '' : ' · ' + eu(tot) + ' neto'}</div>
+    <div class="filtrotot">${rows.length} movimientos · sincronizado ${hace(((D.updated || {}).sync))}${filtro.tipo === 'todos' ? '' : ' · ' + eu(tot) + ' neto'}</div>
     ${rows.slice(0, 80).map(m => {
       const [nom, c] = TIPOS[m.type] || [m.type, 'muted'];
       const signo = ['SELL', 'DEPOSIT', 'DIVIDEND', 'INTEREST', 'CREDIT', 'TRANSFER_IN'].includes(m.type) ? '+' : '−';
@@ -799,6 +820,7 @@ function grafica() {
       <b style="margin-left:auto">${eu(bFinal)}</b></div>` : ''}
     <div class="row" style="margin-top:4px;gap:14px;font-size:10.5px" class="muted">
       <span><i style="display:inline-block;width:14px;height:2px;background:${col};vertical-align:middle;margin-right:5px"></i>Valor</span>
+      ${upd('series')}
       ${kb && vB.length ? `<span><i style="display:inline-block;width:14px;height:0;border-top:2px dashed #f59e0b;vertical-align:middle;margin-right:5px"></i>${CH.bn}</span>` : ''}
     </div>
     <div id="ctip" class="ctip"></div>
@@ -881,7 +903,7 @@ function renderMercado() {
     <div class="col">
       <div class="card">
         <div class="row"><div class="lbl">CALENDARIO ECONÓMICO</div>
-          <span class="muted" style="font-size:10.5px;margin-left:auto">hora de España · se actualiza cada 10 min</span></div>
+          <span class="muted" style="font-size:10.5px;margin-left:auto">hora de España · datos ${hace((D.updated || {}).econ)}</span></div>
         <div class="lbl" style="margin:14px 0 6px;color:#6F6A80">IMPORTANCIA</div>
         <div class="chips">${imp}</div>
         <div class="lbl" style="margin:12px 0 6px;color:#6F6A80">PAÍS / REGIÓN</div>
@@ -915,7 +937,7 @@ function renderMercado() {
     <div class="col">
       <div class="card">
         <div class="row"><div class="lbl">MIEDO Y CODICIA · CRIPTO</div>
-          <span class="muted" style="font-size:10.5px;margin-left:auto">${new Date().toLocaleDateString('es-ES', {day: 'numeric', month: 'short', year: 'numeric'})}</span></div>
+          <span class="muted" style="font-size:10.5px;margin-left:auto">${hace((D.updated || {}).fng)}</span></div>
         ${f.value != null ? gauge(f.value, f.label) : '<div class="empty">Sin datos</div>'}
         <div class="dos" style="margin-top:10px">
           <div><span>Ayer</span><b>${f.ayer ?? '—'}</b><span style="font-size:10px;color:#6F6A80">${dif(f.value, f.ayer)}</span></div>
@@ -952,7 +974,7 @@ function renderAgenda() {
       <div class="zmid"><span class="zpx">${x.symbol} <span class="tag ${cls}">${t}</span></span><span class="zband">${extra}</span></div>
     </div>`;
   };
-  let html = `<div class="lbl">PRÓXIMOS 6 MESES</div>`;
+  let html = `<div class="lbl">PRÓXIMOS 6 MESES ${upd('calendar')}</div>`;
   if (!ev.length) html += `<div class="card row"><span>Sin eventos próximos</span></div>`;
   let lastMes = '';
   ev.forEach(x => {

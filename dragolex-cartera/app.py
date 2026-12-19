@@ -377,6 +377,13 @@ def load_series(max_points=420, net=None, inv=None, cash=None):
             "points": [{k: v for k, v in p.items()} for p in pts]}
 
 
+def _mtime(name):
+    try:
+        return int(os.path.getmtime(os.path.join(DATA, name)))
+    except Exception:
+        return None
+
+
 def load_json(name, default=None):
     p = os.path.join(DATA, name)
     if not os.path.exists(p):
@@ -613,6 +620,16 @@ def build_payload():
         "calendar": _cal["next"], "calendar_past": _cal["past"],
         "series": load_series(420, net, total, cash_eur),
         "sync": load_json("sync.json", {}) or {},
+        "updated": {
+            "prices": price_ts,
+            "fng": (load_json("fng.json", {}) or {}).get("_ts"),
+            "econ": (load_json("econ.json", {}) or {}).get("_ts"),
+            "calendar": (load_json("calendar.json", {}) or {}).get("_ts"),
+            "divs": (load_json("divs.json", {}) or {}).get("_ts"),
+            "ledger": _mtime("ledger.json"),
+            "series": _mtime("series.json"),
+            "sync": (load_json("sync.json", {}) or {}).get("ts"),
+        },
         "day": {"eur": round(sum(r.get("day_eur") or 0 for r in rows), 2),
                 "pct": round(sum(r.get("day_eur") or 0 for r in rows) / (net - sum(r.get("day_eur") or 0 for r in rows)) * 100, 2) if net else 0},
         "detail": detail,
