@@ -25,6 +25,7 @@ CACHE_TTL = int(os.environ.get("PRICE_TTL", "300"))
 
 app = FastAPI(title="Cartera")
 _cache = {"ts": 0, "payload": None, "price_ts": None}
+_FORCE = {"on": False}   # el botón ↻ (force=1) salta también las cachés internas
 
 COINGECKO = {"BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana",
              "AVAX": "avalanche-2", "TAO": "bittensor", "ONDO": "ondo-finance",
@@ -67,7 +68,7 @@ def crypto_quotes(symbols):
 def dividends(symbols):
     """Dividendos por símbolo desde Yahoo: último pago y renta de los últimos 12 meses."""
     cache_path = os.path.join(DATA, "divs.json")
-    cache = load_json("divs.json", {}) or {}
+    cache = {} if _FORCE["on"] else (load_json("divs.json", {}) or {})
     if time.time() - cache.get("_ts", 0) > 86400:
         cache = {"_ts": time.time(), "data": {}}
     data = cache.get("data", {})
@@ -127,7 +128,7 @@ def _yahoo_opener():
 def calendar_data(positions):
     """Próximos eventos: resultados, fecha ex-dividendo y pago de dividendo."""
     cache_path = os.path.join(DATA, "calendar.json")
-    cache = load_json("calendar.json", {}) or {}
+    cache = {} if _FORCE["on"] else (load_json("calendar.json", {}) or {})
     if isinstance(cache.get("next"), list) and time.time() - cache.get("_ts", 0) < 43200:
         return {"next": cache["next"], "past": cache.get("past", [])}
     _old = cache.get("data") if isinstance(cache.get("data"), list) else None
@@ -256,7 +257,7 @@ FNG_ES = {"Extreme Fear": "Miedo extremo", "Fear": "Miedo", "Neutral": "Neutral"
 
 def fear_greed():
     """Fear & Greed cripto (Alternative.me), con histórico para la aguja y la comparativa."""
-    cache = load_json("fng.json", {}) or {}
+    cache = {} if _FORCE["on"] else (load_json("fng.json", {}) or {})
     if cache.get("value") is not None and time.time() - cache.get("_ts", 0) < 1800:
         return cache
     try:
@@ -332,7 +333,7 @@ def _tv_calendar():
 
 def econ_calendar():
     """Calendario económico semanal (ForexFactory, JSON público)."""
-    cache = load_json("econ.json", {}) or {}
+    cache = {} if _FORCE["on"] else (load_json("econ.json", {}) or {})
     if cache.get("events") and time.time() - cache.get("_ts", 0) < 600:
         return cache
     eventos = []
@@ -611,6 +612,7 @@ def build_payload():
         "dividends": {"rows": div_rows, "annual_eur": round(div_total, 2)},
         "calendar": _cal["next"], "calendar_past": _cal["past"],
         "series": load_series(420, net, total, cash_eur),
+        "sync": load_json("sync.json", {}) or {},
         "day": {"eur": round(sum(r.get("day_eur") or 0 for r in rows), 2),
                 "pct": round(sum(r.get("day_eur") or 0 for r in rows) / (net - sum(r.get("day_eur") or 0 for r in rows)) * 100, 2) if net else 0},
         "detail": detail,
@@ -656,7 +658,11 @@ def api_data(force: int = 0):
     now = time.time()
     if not force and _cache["payload"] and now - _cache["ts"] < CACHE_TTL:
         return JSONResponse(_cache["payload"])
-    payload = build_payload()
+    _FORCE["on"] = bool(force)
+    try:
+        payload = build_payload()
+    finally:
+        _FORCE["on"] = False
     _cache.update(ts=now, payload=payload)
     return JSONResponse(payload)
 
@@ -670,12 +676,24 @@ async def api_setup(req: dict):
     try:
         n = PF.wf_export(url, token)
     except Exception as exc:
+        save_sync(False, 0, str(exc))
         return JSONResponse({"ok": False, "error": str(exc)[:300]}, status_code=502)
+    save_sync(True, n)
     _cache.update(ts=0, payload=None)
     return {"ok": True, "activities": n}
 
 
 @app.post("/api/reimport")
+def save_sync(ok, n=0, error=""):
+    """Deja constancia de la última sincronización con Wealthfolio (para verlo en la app)."""
+    try:
+        with open(os.path.join(DATA, "sync.json"), "w") as f:
+            json.dump({"ts": int(time.time()), "ok": bool(ok), "activities": int(n or 0),
+                       "error": (error or "")[:300]}, f)
+    except Exception:
+        pass
+
+
 def api_reimport():
     """Reimporta el histórico con las credenciales ya guardadas en data/source.json."""
     src = load_json("source.json", {}) or {}
@@ -685,7 +703,9 @@ def api_reimport():
     try:
         n = PF.wf_export(url, token)
     except Exception as exc:
+        save_sync(False, 0, str(exc))
         return JSONResponse({"ok": False, "error": str(exc)[:300]}, status_code=502)
+    save_sync(True, n)
     _cache.update(ts=0, payload=None)
     # la serie histórica se recalcula en segundo plano (descarga precios de Yahoo)
     threading.Thread(target=_regen_series, daemon=True).start()

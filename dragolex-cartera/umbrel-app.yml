@@ -2,7 +2,7 @@ manifestVersion: 1
 id: dragolex-cartera
 category: Finance
 name: Cartera
-version: "1.9.0"
+version: "1.9.1"
 tagline: Tu cartera y tu plan de compras, sin depender de nadie
 icon: https://raw.githubusercontent.com/Dragolex01/umbrel-cartera/main/dragolex-cartera/icon.svg
 description: >-
@@ -18,6 +18,8 @@ submitter: Alex
 submission: https://github.com/Dragolex01/umbrel-cartera
 gallery: []
 releaseNotes: >-
+  1.9.1: tarjeta de Sincronizacion (ultima sync, hace cuanto, movimientos y boton) y el
+  boton de refrescar ahora fuerza tambien mercado, miedo y codicia, agenda y dividendos.
   1.9.0: variacion del dia en Hoy; bloque Fiscal 2026 con base del ahorro, cuota estimada
   de IRPF y perdidas a compensar; simulador de compra en Cartera.
   1.8.2: Agenda con bloque "Anteriores" plegado por defecto (dividendos ya cobrados y

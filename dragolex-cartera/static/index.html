@@ -341,6 +341,41 @@ function spark(hist) {
       <b style="margin-left:auto;color:${col}">${dif >= 0 ? '+' : ''}${eu(dif)}</b></div></div>`;
 }
 
+function syncEstado() {
+  const s = (D && D.sync) || {};
+  if (!s.ts) return {txt: 'sin sincronizar todavía', col: '#f59e0b', s};
+  const min = Math.max(0, Math.round((Date.now() / 1000 - s.ts) / 60));
+  let hace;
+  if (min < 60) hace = `hace ${min} min`;
+  else if (min < 60 * 24) hace = `hace ${Math.round(min / 60)} h`;
+  else hace = `hace ${Math.round(min / 1440)} días`;
+  const d = new Date(s.ts * 1000);
+  const cuando = d.toLocaleDateString('es-ES', {day: '2-digit', month: '2-digit'}) + ' ' + d.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'});
+  const col = s.ok === false ? '#ef4444' : (min > 36 * 60 ? '#ef4444' : (min > 20 * 60 ? '#f59e0b' : '#22c55e'));
+  const det = s.ok === false ? `último intento falló (${cuando})` : `${cuando} · ${hace}${s.activities ? ' · ' + s.activities + ' movs' : ''}`;
+  return {txt: det, col, s};
+}
+
+function tarjetaSync() {
+  const e = syncEstado();
+  return `<div class="card row">
+    <span class="dot" style="background:${e.col}"></span>
+    <div style="flex:1;min-width:0"><span style="font-size:12px">Sincronización</span>
+      <span class="zz" style="margin-top:1px">${e.txt}</span></div>
+    <button class="chip2" style="padding:6px 10px" onclick="sincronizar()" id="btnsync">Sincronizar</button>
+  </div>`;
+}
+
+function sincronizar() {
+  const b = document.getElementById('btnsync');
+  if (b) { b.textContent = 'sincronizando…'; b.onclick = null; }
+  fetch('/api/reimport', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
+    .then(r => r.json()).then(j => {
+      if (!j.ok) alert('No se pudo sincronizar: ' + (j.error || 'error'));
+      load(1);
+    }).catch(err => { alert('No se pudo sincronizar: ' + err); load(1); });
+}
+
 function renderHoy() {
   const t = D.totals, inv = t.invested_pct, liq = 100 - inv;
   const zonas = D.plan.zones.filter(z => z.state === 'pendiente' && z.price)
@@ -368,6 +403,7 @@ function renderHoy() {
       <div><span class="dot" style="background:#7C4DFF"></span>Liquidez<b>${eu(t.cash_eur)}</b><i>${e(liq, 1)}%</i></div>
     </div>
     ${hitos(t.net_eur)}
+    ${tarjetaSync()}
     <h2 class="t">Alertas</h2>${alertas.join('')}
    </div>
    <div class="col">
@@ -956,7 +992,8 @@ function render() {
     const mismoDia = d.toDateString() === hoy.toDateString();
     px = (mismoDia ? 'precios hoy ' : 'precios ' + d.toLocaleDateString('es-ES', {day: '2-digit', month: '2-digit'}) + ' ') + hm;
   }
-  document.getElementById('stamp').textContent = `actualizado ${when} · ${px}`;
+  const se = syncEstado();
+  document.getElementById('stamp').textContent = `visto ${when} · ${px} · sync ${se.txt}`;
 }
 
 const TIPO_UI = [["BUY", "Compra"], ["SELL", "Venta"], ["DIVIDEND", "Dividendo"],
