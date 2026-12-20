@@ -942,7 +942,8 @@ function grafica() {
   if (pts.length < 2) pts = S.points.slice(-2);
   const campo = chSerie === 'inv' ? 'inv' : 'v';
   const nombre = chSerie === 'inv' ? 'Invertido' : 'Valor';
-  const kb = chBench ? (chBench === 'ap' ? 'ap' : 'b_' + chBench) : null;
+  let kb = chBench ? (chBench === 'ap' ? 'ap' : 'b_' + chBench) : null;
+  if (chSerie === 'inv' && kb === 'ap') kb = null;   // el aportado va con el patrimonio, no con lo invertido
   const vB = kb ? pts.map(p => p[kb]) : [];
   for (let i = 1; i < vB.length; i++) if (vB[i] == null) vB[i] = vB[i - 1];
   const vAll = pts.map(p => p[campo] || 0);
@@ -973,7 +974,7 @@ function grafica() {
   if (kb && vB.length && vB.every(x => x != null)) {
     let d = `M${X(0).toFixed(1)},${Y(vB[0]).toFixed(1)}`;
     for (let i = 1; i < vB.length; i++) d += ` H${X(i).toFixed(1)} V${Y(vB[i]).toFixed(1)}`;
-    comp = `<path d="${d}" fill="none" stroke="#9A95AC" stroke-width="1" stroke-dasharray="4 3"/>`;
+    comp = `<path d="${d}" fill="none" stroke="#CBD5E1" stroke-width="1.15" stroke-dasharray="3 3"/>`;
   }
   const dif = vAll[vAll.length - 1] - vAll[0];
   const pct = vAll[0] > 1000 ? dif / vAll[0] * 100 : null;   // con bases mínimas el % no dice nada
@@ -1011,7 +1012,7 @@ function grafica() {
     </svg>
     <div class="row" style="margin-top:2px;gap:14px;font-size:10.5px">
       <span><i style="display:inline-block;width:14px;height:0;border-top:2px solid ${col};vertical-align:middle;margin-right:5px"></i>${nombre}</span>
-      ${kb && vB.length ? `<span><i style="display:inline-block;width:14px;height:0;border-top:2px dashed #9A95AC;vertical-align:middle;margin-right:5px"></i>${CH.bn}</span>` : ''}
+      ${kb && vB.length ? `<span><i style="display:inline-block;width:14px;height:0;border-top:2px dashed #CBD5E1;vertical-align:middle;margin-right:5px"></i>${CH.bn}</span>` : ''}
       <span style="margin-left:auto">${upd('series')}</span>
     </div>
     <div class="chips" style="margin-top:10px">${ser}</div>

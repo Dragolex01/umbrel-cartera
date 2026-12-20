@@ -2,7 +2,7 @@ manifestVersion: 1
 id: dragolex-cartera
 category: Finance
 name: Cartera
-version: "1.13.1"
+version: "1.13.2"
 tagline: Tu cartera y tu plan de compras, sin depender de nadie
 icon: https://raw.githubusercontent.com/Dragolex01/umbrel-cartera/main/dragolex-cartera/icon.svg
 description: >-
@@ -18,6 +18,8 @@ submitter: Alex
 submission: https://github.com/Dragolex01/umbrel-cartera
 gallery: []
 releaseNotes: >-
+  1.13.2: la linea punteada del aportado se ve (mas clara y algo mas gruesa) y deja de
+  dibujarse en la vista "Invertido", donde no aplica.
   1.13.1: linea del valor y cursor mas finos en la grafica.
   1.13.0: grafica redisenada al estilo de la referencia: linea quebrada real (sin suavizar),
   rejilla con importes a la derecha, aportado escalonado punteado, tooltip flotante con
