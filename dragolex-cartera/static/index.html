@@ -907,11 +907,56 @@ function chartMove(ev) {
   const p = CH.pts[i];
   t.innerHTML = `<b>${p.d}</b><br>${eu(p.v)}` +
     (CH.kb && p[CH.kb] != null ? `<br><span style="color:#f59e0b">${CH.bn}: ${eu(p[CH.kb])}</span>` : '');
+  const ln = document.getElementById('crsx'), dot = document.getElementById('crsd');
+  if (ln && dot && CH.X && CH.Y) {
+    const xi = CH.X(i), yi = CH.Y(p.v);
+    ln.setAttribute('x1', xi.toFixed(1)); ln.setAttribute('x2', xi.toFixed(1));
+    ln.setAttribute('y1', CH.T); ln.setAttribute('y2', CH.H - CH.B);
+    ln.setAttribute('opacity', '1');
+    dot.setAttribute('cx', xi.toFixed(1)); dot.setAttribute('cy', yi.toFixed(1));
+    dot.setAttribute('opacity', '1');
+    if (CH.kb && p[CH.kb] != null) {
+      dot.setAttribute('cy', CH.Y(p[CH.kb]).toFixed(1));
+    }
+  }
   t.style.display = 'block';
   t.style.left = Math.min(Math.max(0, cx - 45), r.width - 135) + 'px';
   t.style.top = '34px';
 }
-function chartOut() { const t = document.getElementById('ctip'); if (t) t.style.display = 'none'; }
+function chartOut() {
+  const t = document.getElementById('ctip'); if (t) t.style.display = 'none';
+  ['crsx', 'crsd'].forEach(id => { const el = document.getElementById(id); if (el) el.setAttribute('opacity', '0'); });
+}
+
+function smoothD(X, Y, vals) {
+  // Curva suave monótona (Hermite cúbica): pasa por todos los puntos sin inventar picos.
+  const n = vals.length;
+  if (n < 2) return '';
+  const xs = vals.map((_, i) => X(i));
+  const ys = vals.map(v => Y(v));
+  const dx = [], m = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(xs[i + 1] - xs[i]);
+    m.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
+  }
+  const t = new Array(n).fill(0);
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (m[i - 1] * m[i] <= 0) { t[i] = 0; }
+    else {
+      const w1 = 2 * dx[i] + dx[i - 1], w2 = dx[i] + 2 * dx[i - 1];
+      t[i] = (w1 + w2) / (w1 / m[i - 1] + w2 / m[i]);
+    }
+  }
+  let d = `M${xs[0].toFixed(1)},${ys[0].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i];
+    const c1x = xs[i] + h / 3, c1y = ys[i] + t[i] * h / 3;
+    const c2x = xs[i + 1] - h / 3, c2y = ys[i + 1] - t[i + 1] * h / 3;
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${xs[i + 1].toFixed(1)},${ys[i + 1].toFixed(1)}`;
+  }
+  return d;
+}
 
 function grafica() {
   const S = D.series;
@@ -935,14 +980,15 @@ function grafica() {
   const linea = arr => arr.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
   const vAll = pts.map(p => p.v);
   const col = vAll[vAll.length - 1] >= vAll[0] ? '#22c55e' : '#ef4444';
-  const area = `M${X(0)},${H - B} ` + vAll.map((v, i) => `L${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ') +
-               ` L${X(pts.length - 1)},${H - B} Z`;
+  const dAll = smoothD(X, Y, vAll);
+  const area = `M${X(0).toFixed(1)},${H - B} ` + dAll.replace(/^M/, 'L') +
+               ` L${X(pts.length - 1).toFixed(1)},${H - B} Z`;
   const dif = vAll[vAll.length - 1] - vAll[0];
   const t0 = pts[0].twr, t1 = pts[pts.length - 1].twr;
   const pct = (t0 && t1) ? (t1 / t0 - 1) * 100 : (vAll[0] ? dif / vAll[0] * 100 : 0);
   let comp = '';
   if (kb && vB.every(x => x != null)) {
-    comp = `<polyline points="${linea(vB)}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+    comp = `<path d="${smoothD(X, Y, vB)}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
   }
   const rng = [['7d', '7D'], ['30d', '30D'], ['90d', '90D'], ['1a', '1A'], ['todo', 'Todo']]
     .map(([k, n]) => `<span class="chip2 ${chRango === k ? 'on' : ''}" onclick="setCh('rango','${k}')">${n}</span>`).join('');
@@ -950,14 +996,16 @@ function grafica() {
   const ben = benAll.map(([k, n]) =>
     `<span class="chip2 ${chBench === k ? 'on' : ''}" onclick="setCh('bench','${k}')">${n}</span>`).join('');
   const bFinal = kb && vB.length ? vB[vB.length - 1] : null;
-  CH = {pts, W, H, L, R, kb, bn: chBench === 'ap' ? 'Aportado' : (BN[chBench] || '')};
+  CH = {pts, W, H, L, R, T, B, X, Y, kb, bn: chBench === 'ap' ? 'Aportado' : (BN[chBench] || '')};
   return `<div class="card" style="position:relative">
     <div class="chips">${rng}</div>
     <svg width="100%" viewBox="0 0 ${W} ${H}" style="margin-top:2px" onmousemove="chartMove(event)"
       ontouchstart="chartMove(event)" ontouchmove="chartMove(event)" onmouseleave="chartOut()">
       <path d="${area}" fill="${col}1f"/>
-      <polyline points="${linea(vAll)}" fill="none" stroke="${col}" stroke-width="2"/>
+      <path d="${dAll}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
       ${comp}
+      <line id="crsx" x1="0" y1="0" x2="0" y2="0" stroke="#7C4DFF" stroke-width="1" opacity="0"/>
+      <circle id="crsd" r="4" fill="#F2F0F7" stroke="#7C4DFF" stroke-width="1.5" opacity="0"/>
     </svg>
     <div class="row" style="margin-top:2px"><span class="muted">${pts[0].d.slice(0, 7)} → ${pts[pts.length - 1].d.slice(0, 7)}</span>
       <b style="margin-left:auto;color:${col}">${dif >= 0 ? '+' : ''}${eu(dif)}</b></div>
