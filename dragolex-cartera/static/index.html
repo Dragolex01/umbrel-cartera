@@ -885,10 +885,12 @@ async function setup() {
 
 let chBench = localStorage.getItem('chBench') || 'ap';
 let chRango = localStorage.getItem('chRango') || 'todo';
+let chSerie = localStorage.getItem('chSerie') || 'v';
 const BN = {sp500: 'S&P 500', ixic: 'Nasdaq 100', msci: 'MSCI World'};
 
 function setCh(k, v) {
   if (k === 'bench') { chBench = (chBench === v ? '' : v); localStorage.setItem('chBench', chBench); }
+  else if (k === 'serie') { chSerie = v; localStorage.setItem('chSerie', v); }
   else { chRango = v; localStorage.setItem('chRango', v); }
   renderPatrimonio();
 }
@@ -905,57 +907,28 @@ function chartMove(ev) {
   let i = Math.round((x - CH.L) / (CH.W - CH.L - CH.R) * (CH.pts.length - 1));
   i = Math.max(0, Math.min(CH.pts.length - 1, i));
   const p = CH.pts[i];
-  t.innerHTML = `<b>${p.d}</b><br>${eu(p.v)}` +
-    (CH.kb && p[CH.kb] != null ? `<br><span style="color:#f59e0b">${CH.bn}: ${eu(p[CH.kb])}</span>` : '');
+  const d = new Date(p.d + 'T00:00:00');
+  const df = d.toLocaleDateString('es-ES', {day: 'numeric', month: 'short', year: 'numeric'});
+  t.innerHTML = `<b>${df}</b>` +
+    `<div>${CH.nombre}: ${eu(CH.val(p))}</div>` +
+    (CH.kb && p[CH.kb] != null ? `<div style="color:#9A95AC">${CH.bn}: ${eu(p[CH.kb])}</div>` : '');
   const ln = document.getElementById('crsx'), dot = document.getElementById('crsd');
-  if (ln && dot && CH.X && CH.Y) {
-    const xi = CH.X(i), yi = CH.Y(p.v);
+  if (ln && dot) {
+    const xi = CH.X(i), yi = CH.Y(CH.val(p));
     ln.setAttribute('x1', xi.toFixed(1)); ln.setAttribute('x2', xi.toFixed(1));
     ln.setAttribute('y1', CH.T); ln.setAttribute('y2', CH.H - CH.B);
     ln.setAttribute('opacity', '1');
     dot.setAttribute('cx', xi.toFixed(1)); dot.setAttribute('cy', yi.toFixed(1));
     dot.setAttribute('opacity', '1');
-    if (CH.kb && p[CH.kb] != null) {
-      dot.setAttribute('cy', CH.Y(p[CH.kb]).toFixed(1));
-    }
   }
   t.style.display = 'block';
-  t.style.left = Math.min(Math.max(0, cx - 45), r.width - 135) + 'px';
-  t.style.top = '34px';
+  const tw = 150;
+  t.style.left = (cx > r.width / 2 ? Math.max(4, cx - tw - 14) : Math.min(r.width - tw, cx + 14)) + 'px';
+  t.style.top = '46px';
 }
 function chartOut() {
   const t = document.getElementById('ctip'); if (t) t.style.display = 'none';
   ['crsx', 'crsd'].forEach(id => { const el = document.getElementById(id); if (el) el.setAttribute('opacity', '0'); });
-}
-
-function smoothD(X, Y, vals) {
-  // Curva suave monótona (Hermite cúbica): pasa por todos los puntos sin inventar picos.
-  const n = vals.length;
-  if (n < 2) return '';
-  const xs = vals.map((_, i) => X(i));
-  const ys = vals.map(v => Y(v));
-  const dx = [], m = [];
-  for (let i = 0; i < n - 1; i++) {
-    dx.push(xs[i + 1] - xs[i]);
-    m.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
-  }
-  const t = new Array(n).fill(0);
-  t[0] = m[0]; t[n - 1] = m[n - 2];
-  for (let i = 1; i < n - 1; i++) {
-    if (m[i - 1] * m[i] <= 0) { t[i] = 0; }
-    else {
-      const w1 = 2 * dx[i] + dx[i - 1], w2 = dx[i] + 2 * dx[i - 1];
-      t[i] = (w1 + w2) / (w1 / m[i - 1] + w2 / m[i]);
-    }
-  }
-  let d = `M${xs[0].toFixed(1)},${ys[0].toFixed(1)}`;
-  for (let i = 0; i < n - 1; i++) {
-    const h = dx[i];
-    const c1x = xs[i] + h / 3, c1y = ys[i] + t[i] * h / 3;
-    const c2x = xs[i + 1] - h / 3, c2y = ys[i + 1] - t[i + 1] * h / 3;
-    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${xs[i + 1].toFixed(1)},${ys[i + 1].toFixed(1)}`;
-  }
-  return d;
 }
 
 function grafica() {
@@ -967,62 +940,87 @@ function grafica() {
   const corte = new Date(fin.getTime() - dias * 86400000);
   let pts = S.points.filter(p => new Date(p.d) >= corte);
   if (pts.length < 2) pts = S.points.slice(-2);
+  const campo = chSerie === 'inv' ? 'inv' : 'v';
+  const nombre = chSerie === 'inv' ? 'Invertido' : 'Valor';
   const kb = chBench ? (chBench === 'ap' ? 'ap' : 'b_' + chBench) : null;
   const vB = kb ? pts.map(p => p[kb]) : [];
   for (let i = 1; i < vB.length; i++) if (vB[i] == null) vB[i] = vB[i - 1];
-  const todos = pts.map(p => p.v).concat(vB.filter(x => x != null));
+  const vAll = pts.map(p => p[campo] || 0);
+  const todos = vAll.concat(vB.filter(x => x != null));
   let min = Math.min(...todos), max = Math.max(...todos);
-  const margen = (max - min) * 0.06 || 1;
+  const margen = (max - min) * 0.08 || 1;
   min -= margen; max += margen;
-  const W = 340, H = 172, L = 4, R = 4, T = 10, B = 10;
+  const W = 420, H = 236, L = 6, R = 58, T = 14, B = 24;
   const X = i => L + i * (W - L - R) / (pts.length - 1);
   const Y = v => T + (1 - (v - min) / (max - min)) * (H - T - B);
-  const linea = arr => arr.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
-  const vAll = pts.map(p => p.v);
   const col = vAll[vAll.length - 1] >= vAll[0] ? '#22c55e' : '#ef4444';
-  const dAll = smoothD(X, Y, vAll);
-  const area = `M${X(0).toFixed(1)},${H - B} ` + dAll.replace(/^M/, 'L') +
-               ` L${X(pts.length - 1).toFixed(1)},${H - B} Z`;
-  const dif = vAll[vAll.length - 1] - vAll[0];
-  const t0 = pts[0].twr, t1 = pts[pts.length - 1].twr;
-  const pct = (t0 && t1) ? (t1 / t0 - 1) * 100 : (vAll[0] ? dif / vAll[0] * 100 : 0);
-  let comp = '';
-  if (kb && vB.every(x => x != null)) {
-    comp = `<path d="${smoothD(X, Y, vB)}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  const abrev = v => {
+    const a = Math.abs(v);
+    if (a >= 1e6) return e(v / 1e6, 1) + ' M €';
+    if (a >= 1000) return e(v / 1000, 0) + ' mil €';
+    return e(v, 0) + ' €';
+  };
+  let grid = '';
+  for (let k = 0; k < 4; k++) {
+    const val = min + (max - min) * k / 3;
+    const y = Y(val);
+    grid += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${W - R}" y2="${y.toFixed(1)}" stroke="#2A2735" stroke-width="0.7" stroke-dasharray="2 4"/>`
+      + `<text x="${W - R + 5}" y="${(y + 3).toFixed(1)}" fill="#6F6A80" font-size="8">${abrev(val)}</text>`;
   }
-  const rng = [['7d', '7D'], ['30d', '30D'], ['90d', '90D'], ['1a', '1A'], ['todo', 'Todo']]
+  const dLinea = `M` + vAll.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' L');
+  const area = dLinea + ` L${X(pts.length - 1).toFixed(1)},${H - B} L${X(0).toFixed(1)},${H - B} Z`;
+  let comp = '';
+  if (kb && vB.length && vB.every(x => x != null)) {
+    let d = `M${X(0).toFixed(1)},${Y(vB[0]).toFixed(1)}`;
+    for (let i = 1; i < vB.length; i++) d += ` H${X(i).toFixed(1)} V${Y(vB[i]).toFixed(1)}`;
+    comp = `<path d="${d}" fill="none" stroke="#9A95AC" stroke-width="1" stroke-dasharray="4 3"/>`;
+  }
+  const dif = vAll[vAll.length - 1] - vAll[0];
+  const pct = vAll[0] > 1000 ? dif / vAll[0] * 100 : null;   // con bases mínimas el % no dice nada
+  const fmtDia = d => new Date(d + 'T00:00:00').toLocaleDateString('es-ES', {day: 'numeric', month: 'short', year: 'numeric'});
+  const rng = [['7d', '7 días'], ['30d', '30 días'], ['90d', '90 días'], ['1a', '1 año'], ['todo', 'Desde el inicio']]
     .map(([k, n]) => `<span class="chip2 ${chRango === k ? 'on' : ''}" onclick="setCh('rango','${k}')">${n}</span>`).join('');
+  const ser = [['v', 'Patrimonio'], ['inv', 'Invertido']]
+    .map(([k, n]) => `<span class="chip2 ${chSerie === k ? 'on' : ''}" onclick="setCh('serie','${k}')">${n}</span>`).join('');
   const benAll = [['ap', 'Aportado'], ...Object.entries(BN)];
   const ben = benAll.map(([k, n]) =>
     `<span class="chip2 ${chBench === k ? 'on' : ''}" onclick="setCh('bench','${k}')">${n}</span>`).join('');
-  const bFinal = kb && vB.length ? vB[vB.length - 1] : null;
-  CH = {pts, W, H, L, R, T, B, X, Y, kb, bn: chBench === 'ap' ? 'Aportado' : (BN[chBench] || '')};
-  return `<div class="card" style="position:relative">
-    <div class="chips">${rng}</div>
-    <svg width="100%" viewBox="0 0 ${W} ${H}" style="margin-top:2px" onmousemove="chartMove(event)"
-      ontouchstart="chartMove(event)" ontouchmove="chartMove(event)" onmouseleave="chartOut()">
-      <path d="${area}" fill="${col}1f"/>
-      <path d="${dAll}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
-      ${comp}
-      <line id="crsx" x1="0" y1="0" x2="0" y2="0" stroke="#7C4DFF" stroke-width="1" opacity="0"/>
-      <circle id="crsd" r="4" fill="#F2F0F7" stroke="#7C4DFF" stroke-width="1.5" opacity="0"/>
-    </svg>
-    <div class="row" style="margin-top:2px"><span class="muted">${pts[0].d.slice(0, 7)} → ${pts[pts.length - 1].d.slice(0, 7)}</span>
-      <b style="margin-left:auto;color:${col}">${dif >= 0 ? '+' : ''}${eu(dif)}</b></div>
-    <div class="chips" style="margin-top:10px">${ben}<span class="chip2 ${chBench === '' ? 'on' : ''}" onclick="setCh('bench','')">Sin</span></div>
-    ${bFinal != null ? `<div class="row" style="margin-top:6px"><span class="muted">${chBench === 'ap' ? 'Aportado acumulado' : 'Si lo aportado hubiera ido a ' + (BN[chBench] || '')}</span>
-      <b style="margin-left:auto">${eu(bFinal)}</b></div>` : ''}
-    <div class="row" style="margin-top:4px;gap:14px;font-size:10.5px" class="muted">
-      <span><i style="display:inline-block;width:14px;height:2px;background:${col};vertical-align:middle;margin-right:5px"></i>Valor</span>
-      ${upd('series')}
-      ${kb && vB.length ? `<span><i style="display:inline-block;width:14px;height:0;border-top:2px dashed #f59e0b;vertical-align:middle;margin-right:5px"></i>${CH.bn}</span>` : ''}
+  CH = {pts, W, H, L, R, T, B, X, Y, kb, bn: chBench === 'ap' ? 'Aportado' : (BN[chBench] || ''),
+        nombre, val: p => p[campo] || 0};
+  return `<div class="card" style="position:relative;padding-bottom:12px">
+    <div class="row" style="align-items:center;gap:6px;flex-wrap:wrap">
+      <div class="chips">${rng}</div>
+      <span style="margin-left:auto;color:${col};font-size:11.5px;font-weight:600">En el periodo ${dif >= 0 ? '+' : ''}${eu(dif)}${pct != null ? ' · ' + (pct >= 0 ? '+' : '') + e(pct, 2) + ' %' : ''}</span>
     </div>
-    <div id="ctip" class="ctip"></div>
-    <div class="sub" style="margin-top:6px;line-height:1.4">Reconstruido con tu histórico de operaciones y precios de cierre.
+    <svg width="100%" viewBox="0 0 ${W} ${H}" style="margin-top:4px;display:block" onmousemove="chartMove(event)"
+      ontouchstart="chartMove(event)" ontouchmove="chartMove(event)" onmouseleave="chartOut()">
+      <defs>
+        <linearGradient id="gAre" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${col}" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="${col}" stop-opacity="0.02"/>
+        </linearGradient>
+      </defs>
+      ${grid}
+      <path d="${area}" fill="url(#gAre)"/>
+      ${comp}
+      <path d="${dLinea}" fill="none" stroke="${col}" stroke-width="1.15" stroke-linejoin="round"/>
+      <line id="crsx" x1="0" y1="0" x2="0" y2="0" stroke="#F2F0F7" stroke-width="0.6" opacity="0"/>
+      <circle id="crsd" r="2.4" fill="#F2F0F7" opacity="0"/>
+      <text x="${L}" y="${H - 6}" fill="#6F6A80" font-size="8">${fmtDia(pts[0].d)}</text>
+      <text x="${W - R}" y="${H - 6}" text-anchor="end" fill="#6F6A80" font-size="8">${fmtDia(pts[pts.length - 1].d)}</text>
+    </svg>
+    <div class="row" style="margin-top:2px;gap:14px;font-size:10.5px">
+      <span><i style="display:inline-block;width:14px;height:0;border-top:2px solid ${col};vertical-align:middle;margin-right:5px"></i>${nombre}</span>
+      ${kb && vB.length ? `<span><i style="display:inline-block;width:14px;height:0;border-top:2px dashed #9A95AC;vertical-align:middle;margin-right:5px"></i>${CH.bn}</span>` : ''}
+      <span style="margin-left:auto">${upd('series')}</span>
+    </div>
+    <div class="chips" style="margin-top:10px">${ser}</div>
+    <div class="chips" style="margin-top:6px">${ben}<span class="chip2 ${chBench === '' ? 'on' : ''}" onclick="setCh('bench','')">Sin</span></div>
+    <div id="ctip" class="ctip" style="position:absolute"></div>
+    <div class="sub" style="margin-top:8px;line-height:1.4">Reconstruido con tu histórico de operaciones y precios de cierre.
       La comparativa invierte el 100 % de cada aportación el día que entra, así que no es una comparación justa si mantienes caja.</div>
   </div>`;
 }
-
 
 let ecImpact = 'hm', ecCcy = ['US','EU'];
 function setEcImpact(v) { ecImpact = (ecImpact === v ? 'hm' : v); renderMercado(); }

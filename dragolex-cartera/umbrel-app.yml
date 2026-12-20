@@ -2,7 +2,7 @@ manifestVersion: 1
 id: dragolex-cartera
 category: Finance
 name: Cartera
-version: "1.12.1"
+version: "1.13.1"
 tagline: Tu cartera y tu plan de compras, sin depender de nadie
 icon: https://raw.githubusercontent.com/Dragolex01/umbrel-cartera/main/dragolex-cartera/icon.svg
 description: >-
@@ -18,6 +18,13 @@ submitter: Alex
 submission: https://github.com/Dragolex01/umbrel-cartera
 gallery: []
 releaseNotes: >-
+  1.13.1: linea del valor y cursor mas finos en la grafica.
+  1.13.0: grafica redisenada al estilo de la referencia: linea quebrada real (sin suavizar),
+  rejilla con importes a la derecha, aportado escalonado punteado, tooltip flotante con
+  fecha/valor/aportado junto al cursor, fechas en los extremos, "en el periodo" arriba y
+  selector Patrimonio / Invertido.
+  1.12.2: las cuentas de futuros se leen del config en cada uso (no hace falta reiniciar al
+  cambiarlas).
   1.12.1: grafica con curva suave (Hermite monotona) y cursor: linea vertical + punto sobre
   la curva al pasar el raton.
   1.12.0: fiscal: desplegable en ganancias y perdidas en ventas con el detalle de cada

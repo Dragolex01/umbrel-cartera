@@ -28,6 +28,11 @@ ALIAS_CUENTA = _CFG.get("alias_cuenta") or {}
 FUTUROS = set(_CFG.get("cuentas_futuros") or [])
 
 
+def futuros_cuentas():
+    """Se relee del config en cada uso: se puede cambiar desde la app sin reiniciar."""
+    return set(_config().get("cuentas_futuros") or [])
+
+
 def _get(url, timeout=20):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 cartera/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -145,6 +150,7 @@ def build(fx_now=None):
     ganado_year = collections.defaultdict(float)   # solo ventas en positivo
     perdido_year = collections.defaultdict(float)  # solo ventas en negativo
     # desglose por producto: futuros (cuentas de config.json) vs spot
+    FUTUROS = futuros_cuentas()
     fut_ganado = collections.defaultdict(float)
     fut_perdido = collections.defaultdict(float)
     spot_ganado = collections.defaultdict(float)

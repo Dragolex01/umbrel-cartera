@@ -679,7 +679,7 @@ def build_payload():
         "fng": fear_greed(),
         "econ": econ_calendar(),
         "history": save_snapshot(net, total, cash_eur, total_cost),
-        "fiscal": {"year": year, "futuros_cuentas": sorted(set(PF.FUTUROS)),
+        "fiscal": {"year": year, "futuros_cuentas": sorted(PF.futuros_cuentas()),
                    "realized": round(realized.get(year, 0), 2),
                    "rents": round(rents.get(year, 0), 2),
                    "ventas_pos": round(port.get("spot_ganado", {}).get(year, 0), 2),
