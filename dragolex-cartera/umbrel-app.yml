@@ -2,7 +2,7 @@ manifestVersion: 1
 id: dragolex-cartera
 category: Finance
 name: Cartera
-version: "1.11.3"
+version: "1.12.0"
 tagline: Tu cartera y tu plan de compras, sin depender de nadie
 icon: https://raw.githubusercontent.com/Dragolex01/umbrel-cartera/main/dragolex-cartera/icon.svg
 description: >-
@@ -18,6 +18,9 @@ submitter: Alex
 submission: https://github.com/Dragolex01/umbrel-cartera
 gallery: []
 releaseNotes: >-
+  1.12.0: fiscal: desplegable en ganancias y perdidas en ventas con el detalle de cada
+  venta (fecha, simbolo, cuenta, resultado); titulos de grupo en violeta y resultados
+  con fondo. En "como va cada posicion" el % y los euros van en la misma linea.
   1.11.3: las cuentas consideradas de futuros salen de data/config.json (cuentas_futuros) en
   vez de ir escritas en el codigo; sin datos personales en el repo.
   1.11.2: jerarquia del bloque fiscal: titulos de grupo (SPOT, FUTUROS, DIVIDENDOS) en

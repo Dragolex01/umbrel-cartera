@@ -702,6 +702,8 @@ def build_payload():
                    "cuota": round(cuota_ahorro(base_ahorro), 2),
                    "perdidas": {"importe": round(max(0.0, -base_ahorro), 2),
                                 "caduca": str(int(year) + 4)},
+                   "ventas": sorted([v for v in port.get("ventas", []) if (v.get("date") or "")[:4] == year],
+                                     key=lambda x: x["resultado"]),
                    "sin_coste": port["sin_coste"]},
     }
 

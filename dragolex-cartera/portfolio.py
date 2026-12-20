@@ -156,6 +156,7 @@ def build(fx_now=None):
              "DIVIDEND": 1, "INTEREST": 1, "CREDIT": 1, "TAX": -1,
              "TRANSFER_IN": 1, "TRANSFER_OUT": -1}
     movs = []
+    ventas = []   # detalle de cada venta: de aqui salen las ganancias y perdidas
 
     for a in acts:
         t, sym = a["type"], a["symbol"]
@@ -190,6 +191,10 @@ def build(fx_now=None):
                                       "account": acc})
                 else:
                     g = neto - coste_vendido
+                    ventas.append({"date": (a["date"] or "")[:10], "symbol": sym, "account": acc,
+                                   "qty": round(q, 6), "neto": round(neto, 2),
+                                   "coste": round(coste_vendido, 2), "resultado": round(g, 2),
+                                   "producto": "futuros" if acc in FUTUROS else "spot"})
                     realizado[sym] += g
                     realizado_year[year] += g
                     if g >= 0:
@@ -251,6 +256,7 @@ def build(fx_now=None):
             "ganado_year": dict(ganado_year), "perdido_year": dict(perdido_year),
             "fut_ganado": dict(fut_ganado), "fut_perdido": dict(fut_perdido),
             "spot_ganado": dict(spot_ganado), "spot_perdido": dict(spot_perdido),
+            "ventas": ventas,
             "movs": movs, "fx_now": fx_now, "accounts": L.get("accounts", {}),
             "sin_coste": sin_coste, "rentas_year": dict(rentas_year),
             "cash_derived": dict(cash_acc)}

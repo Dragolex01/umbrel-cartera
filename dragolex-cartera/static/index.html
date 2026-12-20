@@ -161,6 +161,10 @@ body.privacy .chip{filter:blur(16px)}
 .fgrp{color:#F2F0F7;font-weight:700;font-size:11px;letter-spacing:.9px;text-transform:uppercase;
   margin:16px 0 2px;padding-bottom:5px;border-bottom:1px solid #2A2735}
 .filt{color:#9A95AC;font-size:12.5px}
+.fgrp{color:#A78BFA}
+.fsum{background:#252230;border-radius:8px;padding:9px 10px;margin-top:6px}
+.fisdet{background:#15131d;border-radius:8px;padding:6px 10px;margin:4px 0 8px}
+.fisdet .row{padding:4px 0;border-top:1px solid #1F1C29}
 .tblh{font-size:9px;color:#6F6A80;letter-spacing:.6px;font-weight:600}
 .chip2{font-size:10px;font-weight:600;padding:6px 11px;border-radius:99px;border:1px solid #2A2735;
  background:#1A1822;color:#8fa0ba;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;
@@ -546,34 +550,55 @@ async function desconectar() {
   load(1);
 }
 
+let fisOpen = {gan: false, per: false};
+function toggleFis(k) { fisOpen[k] = !fisOpen[k]; renderPatrimonio(); }
+
 function bloqueFiscal() {
   const f = D.fiscal || {};
   const cuota = f.cuota || 0;
   const sp = f.spot || {ganado: 0, perdido: 0, neto: 0};
   const fu = f.futuros || {ganado: 0, perdido: 0, neto: 0};
+  const ventas = f.ventas || [];
   const eur2 = v => (v > 0 ? '+' : '') + eu(v);
-  const linea = (etq, val, bold) => `<div class="row" style="padding:4px 0${bold ? ';border-top:1px solid #2A2735;margin-top:4px;padding-top:8px' : ''}">
-      <span class="${bold ? '' : 'filt'}" style="${bold ? 'color:#F2F0F7;font-weight:600' : ''}">${etq}</span>
-      <b style="margin-left:auto;font-size:${bold ? '14px' : '13px'}" class="${val > 0 ? 'green' : val < 0 ? 'red' : ''}">${eur2(val)}</b></div>`;
+  const fila = (etq, val) => `<div class="row" style="padding:4px 0">
+      <span class="filt">${etq}</span>
+      <b style="margin-left:auto;font-size:13px" class="${val > 0 ? 'green' : val < 0 ? 'red' : ''}">${eur2(val)}</b></div>`;
+  const lista = (sel, signo) => {
+    const vs = ventas.filter(v => signo > 0 ? v.resultado >= 0 : v.resultado < 0)
+      .sort((a, b) => signo > 0 ? b.resultado - a.resultado : a.resultado - b.resultado);
+    if (!vs.length) return '<div class="fisdet"><span class="filt">Sin ventas</span></div>';
+    return `<div class="fisdet">${vs.map(v => `<div class="row">
+        <span class="filt">${v.date.slice(8, 10)}/${v.date.slice(5, 7)} · ${v.symbol}<span class="zz" style="display:inline;margin-left:6px">${v.account}</span></span>
+        <b style="margin-left:auto;font-size:11.5px;color:${v.resultado >= 0 ? '#22c55e' : '#ef4444'}">${eur2(v.resultado)}</b>
+      </div>`).join('')}</div>`;
+  };
+  const desplegable = (etq, val, key, signo) => `<div class="row" style="padding:4px 0;cursor:pointer" onclick="toggleFis('${key}')">
+      <span class="filt">${etq}</span>
+      <b style="margin-left:auto;font-size:13px" class="${val > 0 ? 'green' : val < 0 ? 'red' : ''}">${eur2(val)}</b>
+      <span class="chev ${fisOpen[key] ? 'on' : ''}" style="margin-left:7px">⌄</span></div>
+    ${fisOpen[key] ? lista(null, signo) : ''}`;
+  const suma = (etq, val) => `<div class="row fsum">
+      <span style="font-weight:600;font-size:12px">${etq}</span>
+      <b style="margin-left:auto;font-size:15px" class="${val > 0 ? 'green' : val < 0 ? 'red' : ''}">${eur2(val)}</b></div>`;
   const total = f.total != null ? f.total : ((f.realized || 0) + (f.rents || 0));
   return `<h2 class="t" style="margin-top:22px">Fiscal ${f.year}</h2>
     <div class="card" style="padding:14px 16px">
       <div class="fgrp">Spot · acciones, ETF y cripto</div>
-      ${linea('Ganancias en ventas', sp.ganado || 0)}
-      ${linea('Pérdidas en ventas', sp.perdido || 0)}
-      ${linea('Resultado spot', sp.neto || 0, true)}
-      <div class="fgrp">Futuros${(f.futuros_cuentas || []).length ? ' · ' + f.futuros_cuentas.join(' y ') : ''}</div>
-      ${linea('Ganancias', fu.ganado || 0)}
-      ${linea('Pérdidas', fu.perdido || 0)}
-      ${linea('Resultado futuros', fu.neto || 0, true)}
-      <div class="fgrp">Dividendos y rentas</div>
-      ${linea('Cobrados en el año', f.rents || 0)}
-      ${linea('RESULTADO TOTAL', total, true)}
-      <div class="row" style="padding:8px 0 3px;border-top:1px solid #252230;margin-top:8px">
-        <span class="muted">Cuota estimada IRPF</span><b style="margin-left:auto">${eu(cuota)}</b></div>
+      ${desplegable('Ganancias en ventas', sp.ganado || 0, 'gan', 1)}
+      ${desplegable('Pérdidas en ventas', sp.perdido || 0, 'per', -1)}
+      ${suma('Resultado spot', sp.neto || 0)}
+      <div class="fgrp" style="margin-top:16px">Futuros${(f.futuros_cuentas || []).length ? ' · ' + f.futuros_cuentas.join(' y ') : ''}</div>
+      ${fila('Ganancias', fu.ganado || 0)}
+      ${fila('Pérdidas', fu.perdido || 0)}
+      ${suma('Resultado futuros', fu.neto || 0)}
+      <div class="fgrp" style="margin-top:16px">Dividendos y rentas</div>
+      ${fila('Cobrados en el año', f.rents || 0)}
+      ${suma('Resultado total', total)}
+      <div class="row" style="padding:8px 0 3px;margin-top:8px">
+        <span class="filt">Cuota estimada IRPF</span><b style="margin-left:auto">${eu(cuota)}</b></div>
       ${cuota > 0 ? `<div class="sub muted" style="font-size:10.5px">Escala del ahorro (19/21/23/27/28 %) sin restar retenciones ya practicadas. Estimación, no asesoría fiscal.</div>` : ''}
       ${f.perdidas && f.perdidas.importe > 0 ? `<div class="row" style="padding:6px 0 0;border-top:1px solid #252230;margin-top:8px">
-        <span class="muted">Pérdidas a compensar</span><b style="margin-left:auto" class="red">${eu(f.perdidas.importe)}</b></div>
+        <span class="filt">Pérdidas a compensar</span><b style="margin-left:auto" class="red">${eu(f.perdidas.importe)}</b></div>
         <div class="sub muted" style="font-size:10.5px">Se compensan con las ganancias de ${f.year} y, lo que sobre, en los 4 años siguientes (último: ${f.perdidas.caduca}).</div>` : ''}
     </div>`;
 }
@@ -672,8 +697,9 @@ function renderPatrimonio() {
       ${pos.map(p => `<div class="row" style="padding:8px 0;border-top:1px solid #252230">
         <div style="flex:1;min-width:0"><b style="font-size:12.5px">${p.symbol}</b><span class="zz">${p.account}</span></div>
         <div class="dvb ${p.pnl_pct < 0 ? 'neg' : ''}"><i style="width:${Math.min(Math.abs(p.pnl_pct), maxp) / maxp * 100}%;background:${p.pnl_pct >= 0 ? '#22c55e' : '#ef4444'}"></i></div>
-        <div style="width:78px;text-align:right"><b class="${cls(p.pnl_eur)}" style="font-size:12px">${p.pnl_pct >= 0 ? '+' : ''}${e(p.pnl_pct, 2)} %</b>
-          <span class="zz" style="display:block;margin:1px 0 0">${eu(p.pnl_eur)}</span></div>
+        <div style="width:132px;text-align:right;white-space:nowrap;flex:none">
+          <b class="${cls(p.pnl_eur)}" style="font-size:12.5px">${p.pnl_pct >= 0 ? '+' : ''}${e(p.pnl_pct, 2)} %</b>
+          <span class="${cls(p.pnl_eur)}" style="font-size:12px;margin-left:8px">${p.pnl_eur >= 0 ? '+' : ''}${eu(p.pnl_eur)}</span></div>
       </div>`).join('')}
     </div>
    </div>
